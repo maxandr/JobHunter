@@ -37,7 +37,7 @@ let running = 0;
 
 function enqueue(kind, label, fn, jobId) {
   const t = { id: crypto.randomUUID().slice(0, 8), kind, label, jobId: jobId || null, status: 'queued', log: [],
-    result: null, error: null, createdAt: Date.now(), startedAt: null, finishedAt: null };
+    result: null, error: null, tokens: 0, costUsd: 0, createdAt: Date.now(), startedAt: null, finishedAt: null };
   tasks.unshift(t);
   if (tasks.length > 50) tasks.length = 50;
   t._fn = fn;
@@ -63,7 +63,8 @@ async function start(next) {
   next._abort = new AbortController();
   const onLog = line => { next.log.push(line); if (next.log.length > 40) next.log.shift(); };
   try {
-    next.result = await taskContext.run({ signal: next._abort.signal, onAgent: agent => { next.agent = agent; } }, () => next._fn(onLog));
+    next.result = await taskContext.run({ signal: next._abort.signal, onAgent: agent => { next.agent = agent; },
+      onUsage: u => { next.tokens += u.tokens || 0; next.costUsd += u.costUsd || 0; } }, () => next._fn(onLog));
     next.status = next._abort.signal.aborted ? 'cancelled' : 'done';
   } catch (e) {
     if (next._abort.signal.aborted) {

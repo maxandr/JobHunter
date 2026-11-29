@@ -85,6 +85,14 @@ async function refresh() {
   refresh.t = setTimeout(refresh, busy ? 2500 : 15000);
 }
 
+function fmtDuration(ms) {
+  const sec = Math.round(ms / 1000);
+  return sec < 60 ? sec + 's' : Math.floor(sec / 60) + 'm ' + String(sec % 60).padStart(2, '0') + 's';
+}
+function fmtTokens(n) {
+  return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n);
+}
+
 function renderTasks() {
   const bar = $('#taskBar');
   // Finished tasks stay until closed with ✕, so the search result and its notes can be read later.
@@ -114,7 +122,10 @@ function renderTasks() {
       ? `<span class="taskModel" title="${esc(t.agent.name)}">${esc(t.agent.model || t.agent.name + ' · CLI default')}</span>` : '';
     const stop = t.status === 'running' || t.status === 'queued' ? `<button class="ghost taskStop" data-task="${t.id}">Stop</button>`
       : `<button class="ghost taskClose" data-task="${t.id}" title="Close">✕</button>`;
-    return `<div class="task ${t.status}" title="${esc(t.log.join('\n'))}"><span class="st">${st}</span>${agent}<span>${esc(t.label)}</span>${info}${stop}</div>`;
+    // How long it ran and how many tokens it used, once it has finished (cost in the tooltip).
+    const stats = t.startedAt && t.finishedAt
+      ? `<span class="taskStats" title="${t.costUsd ? '$' + t.costUsd.toFixed(2) : ''}">${fmtDuration(t.finishedAt - t.startedAt)}${t.tokens ? ' · ' + fmtTokens(t.tokens) + ' tokens' : ''}</span>` : '';
+    return `<div class="task ${t.status}" title="${esc(t.log.join('\n'))}"><span class="st">${st}</span>${agent}<span class="taskLabel">${esc(t.label)}</span><div class="taskInfo">${info}</div>${stats}${stop}</div>`;
   }).join('');
   $('#searchBtn').disabled = S.tasks.some(t => t.kind === 'search' && (t.status === 'running' || t.status === 'queued'));
 }
