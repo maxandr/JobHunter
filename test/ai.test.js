@@ -171,3 +171,11 @@ test('running task reports its model snapshot and clears it after failure', asyn
   await assert.rejects(running, /test failure/);
   assert.equal(updates[1], null);
 });
+
+test('Claude runs load only the tools they need and keep claude.ai connectors', () => {
+  const claude = load('lib/claude.js', {});
+  const lean = tools => JSON.parse(JSON.stringify(claude.leanArgs(tools)));
+  assert.deepEqual(lean([]), ['--disable-slash-commands', '--setting-sources', 'user', '--tools', 'ToolSearch']);
+  assert.deepEqual(lean(['WebSearch', 'WebFetch', 'mcp__claude_ai_Perplexity__perplexity_search']),
+    ['--disable-slash-commands', '--setting-sources', 'user', '--tools', 'WebSearch,WebFetch,ToolSearch']);
+});
