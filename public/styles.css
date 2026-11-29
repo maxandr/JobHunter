@@ -68,6 +68,8 @@ input[type="checkbox"] { min-height: 0; accent-color: var(--accent); width: 14px
 .searchGroup { display: flex; gap: 6px; align-items: center; }
 .tab { background: transparent; border-color: transparent; color: var(--muted); }
 .tab:hover { background: var(--hover); color: var(--ink); border-color: transparent; }
+#donateBtn, #donateBtn:visited { background: transparent; border-color: transparent; color: var(--muted); }
+#donateBtn:hover { background: var(--hover); color: var(--bad); }
 .tab.active { background: var(--soft); color: var(--ink); }
 #restartBtn { font-size: 15px; min-width: 28px; padding: 0 6px; justify-content: center; }
 #restartBtn:disabled { font-size: 12.5px; }

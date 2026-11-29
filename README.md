@@ -8,6 +8,7 @@ for each one, and fills in application forms. You still press Submit.
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078d4)
 ![Node.js 18+](https://img.shields.io/badge/node-18%2B-339933)
 ![No dependencies](https://img.shields.io/badge/dependencies-none-lightgrey)
+[![Donate](https://img.shields.io/badge/donate-Stripe-635bff)](https://buy.stripe.com/28E3cxdwfg239VQ9RBbfO01)
 
 - **Free.** No subscription of its own, no API key: AI runs use your Claude Code or Codex plan.
 - **Private.** Everything stays in a folder on your computer; the server is reachable only from it.
@@ -92,6 +93,10 @@ Not yet: it is built and tested on Windows.
 - `search.js` runs one search without the UI; `schedule-daily-search.bat` registers it as a daily Windows task.
 
 </details>
+
+## Support
+
+Job Hunter is free. If it helped your job search, you can [support it with a donation](https://buy.stripe.com/28E3cxdwfg239VQ9RBbfO01) of any amount.
 
 ## Security & disclaimer
 

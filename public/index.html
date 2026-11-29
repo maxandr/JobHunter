@@ -19,6 +19,7 @@
     <button class="tab" data-view="sources">Extra sources</button>
     <button class="tab" data-view="settings">Settings</button>
     <button class="tab" data-view="faq">FAQ</button>
+    <a id="donateBtn" class="button" href="https://buy.stripe.com/28E3cxdwfg239VQ9RBbfO01" target="_blank" rel="noopener" title="Job Hunter is free. Support it with a donation of any amount">♥ Donate</a>
     <button class="tab hidden" data-view="setup" id="setupTab">Setup<span class="setupDot" aria-hidden="true"></span></button>
   </nav>
   <div class="searchGroup">
@@ -152,7 +153,8 @@
     <h1>Questions people ask</h1>
     <details class="faqItem" open><summary>Is it free?</summary>
       <p>Yes. The app costs nothing and has no paid features. The AI work runs on your own Claude Code (or Codex) account,
-        so it uses your plan's limits. A search uses a noticeable share; a CV uses a little. Settings → Usage shows which actions use the most.</p></details>
+        so it uses your plan's limits. A search uses a noticeable share; a CV uses a little. Settings → Usage shows which actions use the most.
+        If it helps you, you can <a href="https://buy.stripe.com/28E3cxdwfg239VQ9RBbfO01" target="_blank" rel="noopener">support it with a donation</a>.</p></details>
     <details class="faqItem"><summary>What do I need to run it?</summary>
       <p>Windows, Node.js 18+, and Claude Code logged in with a plan that includes it (running <code>claude</code> in a terminal should work),
         or the Codex CLI logged in with <code>codex login</code>. No API key is needed. The Setup tab appears and walks you through it if something is missing.</p></details>
@@ -270,6 +272,12 @@
       <p class="muted">AI runs per action. Codex does not report a dollar cost here (shown as zero). “API value” is what the same tokens would cost on the paid API — you don't pay it
         with a subscription, but it shows which actions use the most of your limits.</p>
       <div id="usageTable"></div>
+    </section>
+
+    <section class="setBox">
+      <h2>Support the project</h2>
+      <p class="muted">Job Hunter is free and open source. If it helped your search, you can chip in any amount to keep it going.</p>
+      <p><a class="button" href="https://buy.stripe.com/28E3cxdwfg239VQ9RBbfO01" target="_blank" rel="noopener">♥ Donate ↗</a></p>
     </section>
 
     <details class="setBox rawBox">
