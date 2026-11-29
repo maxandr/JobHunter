@@ -78,7 +78,7 @@ async function refresh() {
     else updateTailorButton();
   } catch (e) {
     $('#taskBar').classList.remove('hidden');
-    $('#taskBar').innerHTML = `<div class="task failed"><span class="st">Offline</span><span>Server is not running. Start it with start.bat.</span></div>`;
+    $('#taskBar').innerHTML = `<div class="task failed"><span class="st">Offline</span><span>Server is not running. Start it with start.bat (Windows) or start.sh (macOS, Linux).</span></div>`;
   }
   const busy = S.tasks.some(t => t.status === 'running' || t.status === 'queued');
   clearTimeout(refresh.t);
@@ -1359,8 +1359,8 @@ async function loadSettings() {
     renderPerplexity(s.perplexity);
     $('#browserList').innerHTML = s.browsers.map(b =>
       `<span class="badge ${b.path ? 'okBadge' : ''}" title="${esc(b.path || 'not found')}">${esc(b.name)}${b.path ? ' ✓' : ' —'}</span>`).join('')
-      + `<span class="muted small">PDF: ${esc(s.pdfBrowser || 'no Edge / Chrome found')}</span>`;
-    setMsg(s.supervised ? '' : 'Tip: start the app with start.bat so “↻ Restart” works.');
+      + `<span class="muted small">PDF: ${esc(s.pdfBrowser || 'no Chrome / Edge found')}</span>`;
+    setMsg(s.supervised ? '' : 'Tip: start the app with start.bat (Windows) or start.sh (macOS, Linux) so “↻ Restart” works.');
   } catch (err) { setMsg(err.message, true); }
   loadUsage().catch(() => {});
 }

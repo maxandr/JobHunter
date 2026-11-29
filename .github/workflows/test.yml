@@ -1,0 +1,20 @@
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Modules load and find a browser
+        run: node -e "require('./lib/setup'); require('./lib/codex'); console.log(require('./lib/apply').detectBrowsers()); console.log('PDF:', require('./lib/pdf').findBrowser())"
+      - name: Shell scripts parse
+        if: runner.os != 'Windows'
+        run: for f in *.sh *.command; do bash -n "$f"; done

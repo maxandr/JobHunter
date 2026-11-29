@@ -156,7 +156,7 @@
         so it uses your plan's limits. A search uses a noticeable share; a CV uses a little. Settings → Usage shows which actions use the most.
         If it helps you, you can <a href="https://buy.stripe.com/28E3cxdwfg239VQ9RBbfO01" target="_blank" rel="noopener">support it with a donation</a>.</p></details>
     <details class="faqItem"><summary>What do I need to run it?</summary>
-      <p>Windows, Node.js 18+, and Claude Code logged in with a plan that includes it (running <code>claude</code> in a terminal should work),
+      <p>Windows, macOS or Linux, Node.js 18+, a Chromium browser (Chrome, Edge, Brave…), and Claude Code logged in with a plan that includes it (running <code>claude</code> in a terminal should work),
         or the Codex CLI logged in with <code>codex login</code>. No API key is needed. The Setup tab appears and walks you through it if something is missing.</p></details>
     <details class="faqItem"><summary>Where does my resume go?</summary>
       <p>Your resume, profile and jobs stay in the <code>data</code> folder on your computer. The server is reachable only from your own machine.
@@ -173,7 +173,8 @@
         LinkedIn may answer “429” for a while; you can turn it off in Settings → Search.
         Form filling runs in your browser with your logins, so use auto apply at your own risk.</p></details>
     <details class="faqItem"><summary>Does it work on macOS or Linux?</summary>
-      <p>Not yet. The app is built and tested on Windows. Mac support is planned.</p></details>
+      <p>Yes. Start it with <code>start.sh</code> (on a Mac you can also double-click <code>start.command</code>). The app is mostly tested on Windows,
+        so if something doesn't work on your Mac or Linux machine, please open an issue on GitHub.</p></details>
   </div>
 </main>
 
@@ -247,8 +248,8 @@
     <section class="setBox">
       <h2>Browsers</h2>
       <div class="setGrid wide">
-        <label class="field">Form-filling browser .exe (empty = the one the app is open in)<input data-key="applyBrowserBin" placeholder="auto"></label>
-        <label class="field">PDF browser .exe (empty = Edge / Chrome)<input data-key="browserBin" placeholder="auto"></label>
+        <label class="field">Form-filling browser program (empty = the one the app is open in)<input data-key="applyBrowserBin" placeholder="auto"></label>
+        <label class="field">PDF browser program (empty = Edge / Chrome)<input data-key="browserBin" placeholder="auto"></label>
       </div>
       <div id="browserList" class="browserList"></div>
     </section>

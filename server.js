@@ -203,8 +203,8 @@ async function handle(req, res) {
   }
 
   if (p === '/api/restart' && m === 'POST') {
-    // Only start.bat brings the server back up; started any other way, a restart would just stop it.
-    if (!process.env.JOB_HUNTER_SUPERVISED) return send(res, 409, { error: 'Restart works only when the server is started with start.bat' });
+    // Only start.bat / start.sh brings the server back up; started any other way, a restart would just stop it.
+    if (!process.env.JOB_HUNTER_SUPERVISED) return send(res, 409, { error: 'Restart works only when the server is started with start.bat (Windows) or start.sh (macOS, Linux)' });
     console.log('Restarting (requested from the web page)…');
     send(res, 202, { ok: true });
     return shutdown(RESTART_CODE);
@@ -499,7 +499,7 @@ server.on('listening', () => {
 });
 
 // ---------- console commands (type in the server window) ----------
-// start.bat starts the server again when it exits with code 75.
+// start.bat / start.sh start the server again when it exits with code 75.
 const RESTART_CODE = 75;
 function shutdown(code) {
   for (const t of tasks) if (t.status === 'running' && t._abort) t._abort.abort();

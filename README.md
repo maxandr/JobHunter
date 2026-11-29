@@ -5,7 +5,7 @@ It finds open positions, scores them against your resume, writes a tailored CV a
 for each one, and fills in application forms. You still press Submit.
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
-![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078d4)
+![Platform: Windows | macOS | Linux](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d4)
 ![Node.js 18+](https://img.shields.io/badge/node-18%2B-339933)
 ![No dependencies](https://img.shields.io/badge/dependencies-none-lightgrey)
 [![Donate](https://img.shields.io/badge/donate-Stripe-635bff)](https://buy.stripe.com/28E3cxdwfg239VQ9RBbfO01)
@@ -31,12 +31,16 @@ for each one, and fills in application forms. You still press Submit.
 
 ## Quick start
 
-**You need:** Windows, [Node.js](https://nodejs.org) 18+, and [Claude Code](https://claude.ai/code) logged in
-(in PowerShell: `irm https://claude.ai/install.ps1 | iex`, then run `claude` once).
+**You need:** Windows, macOS or Linux, [Node.js](https://nodejs.org) 18+, a Chromium browser (Chrome, Edge, Brave…),
+and [Claude Code](https://claude.ai/code) logged in. Install it in PowerShell on Windows: `irm https://claude.ai/install.ps1 | iex`,
+or in a terminal on macOS/Linux: `curl -fsSL https://claude.ai/install.sh | bash`. Then run `claude` once.
 Prefer Codex? `npm install -g @openai/codex`, `codex login`, then pick it in Settings → AI provider.
 
 1. **Code → Download ZIP** on this page and unpack it anywhere (or `git clone`).
-2. Double-click **`start.bat`**. The app opens at `http://localhost:4317`; keep the black window open.
+2. Start it. The app opens at `http://localhost:4317`; keep the window open.
+   - **Windows:** double-click **`start.bat`**.
+   - **macOS:** double-click **`start.command`** (the first time: right-click → Open), or run `bash start.sh` in Terminal.
+   - **Linux:** run `bash start.sh` in a terminal.
 3. Fill in **Resume & profile** (or import your resume from a PDF or Google Drive link on the Setup tab).
 4. Press **Find new jobs**. The first search takes 3–15 minutes.
 
@@ -44,8 +48,8 @@ Prefer Codex? `npm install -g @openai/codex`, `codex login`, then pick it in Set
 open `chrome://extensions` (or `brave://`, `edge://`), turn on **Developer mode**,
 **Load unpacked** → the `extension` folder. Without it, forms open in a separate browser window.
 
-**Updating:** unpack the new version over the old one (or `git pull`) and restart `start.bat`.
-Your `data\` folder and `config.json` aren't in the download, so nothing is lost. Press ↻ on the extension.
+**Updating:** unpack the new version over the old one (or `git pull`) and start the app again.
+Your `data/` folder and `config.json` aren't in the download, so nothing is lost. Press ↻ on the extension.
 
 ## Good to know
 
@@ -55,7 +59,7 @@ Your `data\` folder and `config.json` aren't in the download, so nothing is lost
   languages, CV length, browsers. It is stored in `config.json` (see `config.example.json`).
 - **Perplexity.** If your claude.ai account has the Perplexity connector, searches use it automatically.
   Otherwise you can add your own key: copy `mcp-perplexity.example.json` to `mcp-perplexity.json`.
-- **Your data** lives in `data\` as plain files: `jobs.json`, `resume.md`, `profile.md`, and `applications\<id>\`
+- **Your data** lives in `data/` as plain files: `jobs.json`, `resume.md`, `profile.md`, and `applications/<id>/`
   with the CV and letter for each job. Back it up like any folder.
 - **LinkedIn** may answer "429" if you search too often; it can be turned off in Settings → Search.
 
@@ -77,7 +81,7 @@ Search reads public pages without logging in, so your account isn't involved. Fo
 so use auto apply at your own risk.
 
 **macOS or Linux?**
-Not yet: it is built and tested on Windows.
+Yes, with `start.sh` (or `start.command` on a Mac). It is mostly tested on Windows, so please open an issue if something breaks.
 
 </details>
 
@@ -90,7 +94,8 @@ Not yet: it is built and tested on Windows.
   Adapters: `lib/claude.js`, `lib/codex.js`.
 - `npm test` runs the tests. `node test/settings-browser.js` checks Settings in a real browser;
   `node test/agent-smoke.js` runs live Codex checks (uses your limits).
-- `search.js` runs one search without the UI; `schedule-daily-search.bat` registers it as a daily Windows task.
+- `search.js` runs one search without the UI; `schedule-daily-search.bat` (Windows Task Scheduler)
+  or `schedule-daily-search.sh [HH:MM]` (cron on macOS/Linux) runs it daily.
 
 </details>
 
