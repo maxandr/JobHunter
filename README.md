@@ -47,7 +47,7 @@ curl -fsSL https://claude.ai/install.sh | bash  # macOS / Linux
 
 Run `claude` once to log in. Prefer Codex? `npm install -g @openai/codex`, `codex login`, then pick it on the Setup tab.
 
-1. **Code → Download ZIP** and unpack it anywhere (or `git clone`).
+1. Download **[the latest release](https://github.com/maxandr/JobHunter/releases/latest)** and unpack it anywhere (or `git clone`).
 2. Start it: **`start.bat`** on Windows, **`start.command`** on macOS, `bash start.sh` on Linux.
    The app opens at `http://localhost:4317`.
 3. Fill in **Resume & profile**, or import your resume from a PDF.
