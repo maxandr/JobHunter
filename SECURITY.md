@@ -18,5 +18,7 @@ Say what can go wrong and how to reproduce it.
   through their own CLI and your own account. The app has no server of its own and sends nothing to its author.
 - The browser extension asks for access to all sites because job forms can be on any site. It acts only
   when you press "Open & fill" or "Try to auto apply" in the app, and talks only to the local server.
-- Claude runs with shell commands and file writing turned off (`--disallowedTools Bash,Edit,Write,…`);
+- Claude runs get only the web tools they need (`--tools WebSearch,WebFetch,…`), so shell commands and
+  file writing are off. Your own Claude Code plugins, skills, hooks and MCP servers are switched off in
+  these runs too, except Perplexity and servers you list under "Extra allowed tools".
   Codex runs in its read-only sandbox.

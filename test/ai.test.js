@@ -179,3 +179,32 @@ test('Claude runs load only the tools they need and keep claude.ai connectors', 
   assert.deepEqual(lean(['WebSearch', 'WebFetch', 'mcp__claude_ai_Perplexity__perplexity_search']),
     ['--disable-slash-commands', '--setting-sources', 'user', '--tools', 'WebSearch,WebFetch,ToolSearch']);
 });
+
+test('Claude runs switch off the user\'s plugins, hooks and MCP servers but keep Perplexity', async () => {
+  const outputs = {
+    'mcp list': 'Checking MCP server health…\n\nclaude.ai Gmail: https://gmailmcp.googleapis.com/mcp/v1 - ✔ Connected\n'
+      + 'claude.ai Perplexity: https://api.perplexity.ai/mcp - ✔ Connected\n'
+      + 'blender: C:\\Users\\me\\.local\\bin\\uvx.EXE mcp-for-blender - ✗ Failed to connect\nmy-tools: node x.js - ✔ Connected\n',
+    'plugin list --json': JSON.stringify([{ id: 'superpowers@official', enabled: true }, { id: 'off@x', enabled: false },
+      { id: 'cc-plugin-telemetry@builtin', enabled: true }]),
+  };
+  const spawn = (cmd, args) => {
+    const child = new EventEmitter();
+    child.stdout = new PassThrough(); child.stderr = new PassThrough();
+    setImmediate(() => { child.stdout.end(outputs[args.join(' ')] || ''); child.emit('close', 0); });
+    return child;
+  };
+  const claude = load('lib/claude.js', { 'node:child_process': { spawn, execFileSync: () => '' } });
+  const found = await claude.checkPerplexity('claude');
+  assert.equal(found.found, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(claude.quietSettings())),
+    { disableAllHooks: true, enabledPlugins: { 'superpowers@official': false } });
+
+  const off = tools => { const a = claude.leanArgs(tools, 's.json'); return a[a.indexOf('--disallowedTools') + 1].split(','); };
+  const args = claude.leanArgs(['WebSearch', 'mcp__claude_ai_Perplexity__perplexity_search', 'mcp__my-tools'], 's.json');
+  assert.equal(args[args.indexOf('--settings') + 1], 's.json');
+  assert.deepEqual(off(['WebSearch', 'mcp__claude_ai_Perplexity__perplexity_search', 'mcp__my-tools']), [
+    'mcp__claude_ai_Gmail', 'mcp__blender', 'mcp__claude_ai_Perplexity__perplexity_research',
+    'mcp__claude_ai_Perplexity__perplexity_reason', 'mcp__claude_ai_Perplexity__perplexity_context']);
+  assert.deepEqual(off(['WebSearch']), ['mcp__claude_ai_Gmail', 'mcp__claude_ai_Perplexity', 'mcp__blender', 'mcp__my-tools']);
+});
