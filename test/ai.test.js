@@ -247,3 +247,55 @@ test('Claude runs switch off the user\'s plugins, hooks and MCP servers but keep
     'mcp__claude_ai_Perplexity__perplexity_reason', 'mcp__claude_ai_Perplexity__perplexity_context']);
   assert.deepEqual(off(['WebSearch']), ['mcp__claude_ai_Gmail', 'mcp__claude_ai_Perplexity', 'mcp__blender', 'mcp__my-tools']);
 });
+
+function memoryStore(initial = {}) {
+  let configText = JSON.stringify(initial);
+  let pending;
+  const store = load('lib/store.js', { 'node:fs': {
+    ...fs,
+    readFileSync: (filename, ...rest) => filename.endsWith('config.json') ? configText : fs.readFileSync(filename, ...rest),
+    writeFileSync: (filename, content) => { pending = content; },
+    renameSync: () => { configText = pending; },
+  } });
+  return store;
+}
+
+test('the provider counts as chosen only when the user changes or picks it', () => {
+  const store = memoryStore();
+  assert.equal(store.config().aiProviderChosen, false);
+  store.saveConfig({ aiProvider: 'claude', maxParallel: 3 });
+  assert.equal(store.config().aiProviderChosen, false, 'saving Settings with the default provider is not a choice');
+  store.saveConfig({ aiProvider: 'codex', aiProviderChosen: false });
+  assert.equal(store.config().aiProviderChosen, false, 'the automatic switch is not a choice');
+  store.saveConfig({ aiProvider: 'claude' });
+  assert.equal(store.config().aiProviderChosen, true);
+  store.saveConfig({ maxParallel: 2 });
+  assert.equal(store.config().aiProviderChosen, true, 'a choice stays');
+});
+
+test('Setup switches to Codex when Claude Code is missing and Codex is installed', async () => {
+  const run = async (initial, installed) => {
+    const store = memoryStore(initial);
+    const setup = load('lib/setup.js', {
+      './store': { ...store, readText: () => '' },
+      './claude': {},
+      './platform': {},
+      './ai': { checkAgent: async cfg => ({ provider: cfg.aiProvider, installed: installed[cfg.aiProvider], ok: false }) },
+    });
+    return { st: await setup.status(), store };
+  };
+  let r = await run({}, { claude: false, codex: true });
+  assert.equal(r.st.provider, 'codex');
+  assert.equal(r.st.detected, 'codex');
+  assert.equal(r.store.config().aiProvider, 'codex');
+  assert.equal(r.store.config().aiProviderChosen, false);
+
+  r = await run({}, { claude: true, codex: true });
+  assert.equal(r.st.provider, 'claude', 'Claude Code installed: keep it');
+
+  r = await run({}, { claude: false, codex: false });
+  assert.equal(r.st.provider, 'claude', 'nothing installed: show the Claude steps');
+
+  r = await run({ aiProvider: 'claude', aiProviderChosen: true }, { claude: false, codex: true });
+  assert.equal(r.st.provider, 'claude', 'the user picked Claude Code: do not switch');
+});

@@ -34,7 +34,8 @@ for each one, and fills in application forms. You still press Submit.
 **You need:** Windows, macOS or Linux, [Node.js](https://nodejs.org) 18+, a Chromium browser (Chrome, Edge, Brave…),
 and [Claude Code](https://claude.ai/code) logged in. Install it in PowerShell on Windows: `irm https://claude.ai/install.ps1 | iex`,
 or in a terminal on macOS/Linux: `curl -fsSL https://claude.ai/install.sh | bash`. Then run `claude` once.
-Prefer Codex? `npm install -g @openai/codex`, `codex login`, then pick it in Settings → AI provider.
+Prefer Codex? `npm install -g @openai/codex`, `codex login`, then pick it on the Setup tab
+(chosen by itself if Codex is installed and Claude Code is not; can be changed later in Settings → AI provider).
 
 1. **Code → Download ZIP** on this page and unpack it anywhere (or `git clone`).
 2. Start it. The app opens at `http://localhost:4317`; keep the window open.

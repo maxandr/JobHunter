@@ -320,6 +320,8 @@ input[type="checkbox"] { min-height: 0; accent-color: var(--accent); width: 14px
 .setupSteps > li.ok::before { content: "✓"; border-color: var(--good); background: var(--good); color: var(--panel); }
 .setupSteps h3 { margin: 2px 0 4px; font-size: 14px; }
 .setupSteps p { margin: 4px 0; }
+.setupProvider { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+.setupProvider .small { flex-basis: 100%; }
 .setupAct { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .setupSteps .applyRow { display: flex; gap: 8px; margin-top: 8px; }
 .setupSteps .applyRow input { flex: 1; min-width: 0; }

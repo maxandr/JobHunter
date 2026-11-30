@@ -897,6 +897,12 @@ document.addEventListener('click', async e => {
     t.disabled = false;
   } else if (t.id === 'openSetup') {
     $('#setupTab').classList.remove('hidden'); $('#setupTab').click();
+  } else if (t.dataset.setupProvider) {
+    try {
+      await api('/api/settings', { method: 'PUT', body: { aiProvider: t.dataset.setupProvider, aiProviderChosen: true } });
+      setupMsg('');
+      loadSetup();
+    } catch (err) { setupMsg(err.message, true); }
   } else if (t.id === 'setupCheck') {
     loadSetup();
   } else if (t.id === 'setupInstall') {
@@ -1417,6 +1423,8 @@ async function loadSetup() {
   let st;
   try { st = await api('/api/setup'); } catch (err) { return setupMsg(err.message, true); }
   showSetupTab(st);
+  if (st.detected) SETUP.detected = st.detected;
+  renderSetupProvider(st);
   if (st.provider === 'codex') {
     $('#setupSteps').innerHTML = `<li class="${st.agent.ok ? 'ok' : ''}"><h3>OpenAI Codex</h3>
       <p>${st.agent.ok ? esc(st.agent.version) : esc(st.agent.error || 'Codex is not ready')}</p>
@@ -1457,6 +1465,14 @@ async function loadSetup() {
   // Keep checking while something is in progress and the tab is open.
   const waiting = installing || reading || (st.agent.installed && !st.agent.loggedIn && Date.now() - SETUP.loginAt < 5 * 60000);
   if (waiting && !$('#viewSetup').classList.contains('hidden')) loadSetup.t = setTimeout(async () => { await refresh(); loadSetup(); }, 4000);
+}
+// Claude Code / OpenAI Codex switch above the steps; the steps below follow the choice.
+function renderSetupProvider(st) {
+  const b = (id, name) => `<button class="${st.provider === id ? 'primary' : ''}" data-setup-provider="${id}" aria-pressed="${st.provider === id}">${name}</button>`;
+  const note = SETUP.detected === st.provider && !st.providerChosen
+    ? 'Claude Code is not installed, but Codex is, so Job Hunter uses Codex. Pick Claude Code to switch.' : '';
+  $('#setupProvider').innerHTML = `<span class="muted">AI provider:</span>${b('claude', 'Claude Code')}${b('codex', 'OpenAI Codex')}`
+    + (note ? `<span class="muted small">${note}</span>` : '');
 }
 function showSetupTab(st) {
   if (!st.done) $('#setupTab').classList.remove('hidden');
