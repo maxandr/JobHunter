@@ -74,6 +74,12 @@ async function refresh() {
     // re-render detail if a task for the selected job just finished
     const finished = st.tasks.find(t => t.jobId === S.sel && t.status !== 'running' && t.status !== 'queued'
       && prevTasks.some(p => p.id === t.id && (p.status === 'running' || p.status === 'queued')));
+    // A run failed because the Claude login expired: bring the Setup tab back with its "Log in" step.
+    if (st.tasks.some(t => t.status === 'failed' && /login has expired/.test(t.error || '')
+      && prevTasks.some(p => p.id === t.id && p.status !== 'failed'))) {
+      $('#setupTab').classList.remove('hidden');
+      $('#setupTab').classList.add('needs');
+    }
     if (added || finished || !$('#detail .dHead')) renderDetail();
     else updateTailorButton();
   } catch (e) {
@@ -1430,7 +1436,8 @@ async function loadSetup() {
       <span class="muted small">Runs the official installer from claude.ai. Installed somewhere else? Set its path in Settings → Claude Code.</span></p>`;
   const authBody = !st.agent.installed ? '<p class="muted">After step 1.</p>'
     : st.agent.loggedIn ? `<p class="muted">${esc(st.agent.email)}${st.agent.subscriptionType ? ' · ' + esc(st.agent.subscriptionType) : ''}</p>`
-    : `<p class="muted">Needs a Claude Pro or Max subscription.</p>
+    : `<p class="${st.agent.expired ? 'errText' : 'muted'}">${st.agent.expired
+        ? 'Your login has expired. Log in again.' : 'Needs a Claude Pro or Max subscription.'}</p>
       <p class="setupAct"><button id="setupLogin" class="primary">Log in</button>
       <span class="muted small">Opens a window with a sign-in link</span></p>`;
   const ready = st.agent.installed && st.agent.loggedIn;

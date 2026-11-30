@@ -119,6 +119,45 @@ test('Claude rejects nonzero exit even when stdout contains a successful JSON en
   } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
 });
 
+test('Claude turns an expired login (401) into a plain message and Setup asks to log in again', async () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'job-hunter-claude-test-'));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'job-hunter-claude-home-'));
+  const cred = path.join(home, '.claude', '.credentials.json');
+  fs.mkdirSync(path.dirname(cred));
+  fs.writeFileSync(cred, '{}');
+  const old = new Date(Date.now() - 60000);
+  fs.utimesSync(cred, old, old);
+  const claude = load('lib/claude.js', {
+    './store': { logUsage: () => {} },
+    'node:os': { ...os, homedir: () => home },
+    'node:child_process': { spawn: (cmd, args) => {
+      const child = new EventEmitter();
+      child.stdout = new PassThrough(); child.stderr = new PassThrough(); child.stdin = new PassThrough();
+      const status = args.includes('status');
+      setImmediate(() => {
+        child.stdout.write(status ? '{"loggedIn":true,"email":"a@b.c"}'
+          : JSON.stringify({ type: 'result', is_error: true, api_error_status: 401,
+            result: 'Failed to authenticate. API Error: 401 OAuth access token has expired.' }));
+        child.emit('close', status ? 0 : 1);
+      });
+      return child;
+    } },
+  });
+  try {
+    assert.equal((await claude.claudeAuth()).loggedIn, true);
+    await assert.rejects(claude.runClaude({ prompt: 'test', config: {}, cwd, timeoutMs: 1000 }), /login has expired/);
+    const auth = await claude.claudeAuth();
+    assert.equal(auth.loggedIn, false);
+    assert.equal(auth.expired, true);
+    const later = new Date(Date.now() + 5000); // a new login saves the credentials
+    fs.utimesSync(cred, later, later);
+    assert.equal((await claude.claudeAuth()).loggedIn, true);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('agent contract translates capabilities and rejects unknown providers', async () => {
   let received;
   const ai = load('lib/ai.js', {
