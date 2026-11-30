@@ -1,7 +1,8 @@
 'use strict';
 // "ATS check": reads a PDF the way an applicant tracking system does (plain text layer, top to bottom) and runs
 // parseability checks on it. Ported from Resume Matcher's services/ats_parse/checks.py
-// (github.com/srbhr/Resume-Matcher, Apache-2.0). pdf.js is loaded from cdnjs on first use.
+// (github.com/srbhr/Resume-Matcher), changed. Licensed under Apache-2.0, see THIRD_PARTY_LICENSES.
+// pdf.js is loaded from cdnjs on first use.
 
 (function () {
   const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/';

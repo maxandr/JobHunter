@@ -115,4 +115,4 @@ automatically may go against some sites' terms, and a site may limit you for it.
 ## License
 
 [MIT](LICENSE). Inter font under the SIL Open Font License. ATS scoring logic ported from
-[Resume Matcher](https://github.com/srbhr/Resume-Matcher) (Apache-2.0).
+[Resume Matcher](https://github.com/srbhr/Resume-Matcher) (Apache-2.0, see [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES)).
