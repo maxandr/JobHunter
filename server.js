@@ -309,6 +309,10 @@ async function handle(req, res) {
     return send(res, 202, publicTask(t));
   }
   if (p === '/api/setup/login' && m === 'POST') return send(res, 200, setup.openLogin());
+  if (p === '/api/setup/extension' && m === 'POST') {
+    const b = await readBody(req);
+    return send(res, 200, setup.openExtensionSetup(String(b.browser || ''), b.folder !== false));
+  }
   if (p === '/api/usage' && m === 'GET') {
     const days = Math.max(1, Math.min(365, Number(url.searchParams.get('days')) || 30));
     return send(res, 200, { days, rows: usageSummary(days) });

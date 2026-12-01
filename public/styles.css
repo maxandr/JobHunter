@@ -329,6 +329,9 @@ input[type="checkbox"] { min-height: 0; accent-color: var(--accent); width: 14px
 .setupProvider { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
 .setupProvider .small { flex-basis: 100%; }
 .setupAct { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.setupSteps .extSteps { margin: 8px 0 4px; padding-left: 20px; color: var(--muted); }
+.setupSteps .extSteps li { margin: 3px 0; }
+.extHint .extSetup { padding: 2px 8px; }
 .setupSteps .applyRow { display: flex; gap: 8px; margin-top: 8px; }
 .setupSteps .applyRow input { flex: 1; min-width: 0; }
 .setupDot { display: none; width: 6px; height: 6px; border-radius: 50%; background: var(--bad); margin-left: 6px; vertical-align: middle; }

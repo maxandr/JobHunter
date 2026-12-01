@@ -53,7 +53,7 @@ Run `claude` once to log in. Prefer Codex? `npm install -g @openai/codex`, `code
 3. Fill in **Resume & profile**, or import your resume from a PDF.
 4. Press **Find new jobs**. The first search takes 3–15 minutes.
 
-**Extension** (fills forms in your own browser): `chrome://extensions` → **Developer mode** → **Load unpacked** → the `extension` folder.
+**Extension** (fills forms in your own browser): Setup tab → **Browser extension** → **Install extension**. It opens the extensions page and the folder; turn on **Developer mode**, press **Load unpacked** and paste the copied path. By hand: `chrome://extensions` → **Developer mode** → **Load unpacked** → the `extension` folder.
 
 **Update:** unpack the new version over the old one (or `git pull`). Your `data/` and `config.json` stay.
 

@@ -356,7 +356,7 @@ async function applyJob(job, open, submit = false) {
   }
   // Without the extension the form opens in a separate window without your logins, so ask first.
   if (kind !== 'firefox' && !confirm(`The browser extension is not connected, so the form would open in a separate window without your logins.\n\n`
-    + `To fill in this browser: open ${extensionsPage(kind)}, press ↻ on “Job Hunter form filler” (or install it from the “extension” folder, see README), then reload this page.\n\n`
+    + `To fill in this browser: open ${extensionsPage(kind)}, press ↻ on “Job Hunter form filler” (or install it: Setup tab → Browser extension), then reload this page.\n\n`
     + 'Open in a separate window anyway?')) return null;
   const task = await api(`/api/jobs/${job.id}/apply`, { method: 'POST', body: { open, url, html, submit, browser: kind } });
   refresh();
@@ -416,7 +416,7 @@ const extensionsPage = kind => EXT_PAGES[kind] || 'chrome://extensions';
 
 function extHintText() {
   if (!hasExtension()) return 'Extension not connected: the form would open in a separate window without your logins. '
-    + 'Install it from the “extension” folder (see README), or press ↻ on it in the browser’s extensions page and reload this page.';
+    + 'Install it from Setup → Browser extension, or press ↻ on it in the browser’s extensions page and reload this page.';
   const loaded = document.documentElement.dataset.jhExtension;
   if (S.extensionVersion && loaded !== S.extensionVersion) {
     return `Fills in this browser, but the extension is out of date (${loaded}, the folder has ${S.extensionVersion}): press ↻ on it in the browser’s extensions page.`;
@@ -425,7 +425,16 @@ function extHintText() {
 }
 
 // The extension can connect after the page has loaded (it injects itself into open app tabs when it starts).
-window.addEventListener('jh-extension', () => { const h = $('#detail .extHint'); if (h) h.textContent = extHintText(); });
+window.addEventListener('jh-extension', () => renderExtHint());
+function renderExtHint() {
+  const h = $('#detail .extHint');
+  if (!h) return;
+  h.textContent = extHintText() + ' ';
+  const loaded = document.documentElement.dataset.jhExtension;
+  if (!loaded || (S.extensionVersion && loaded !== S.extensionVersion)) {
+    h.insertAdjacentHTML('beforeend', `<button class="extSetup ghost small">${loaded ? 'Update extension…' : 'Install extension…'}</button>`);
+  }
+}
 
 // timeoutMs: give up when no answer comes (an orphaned bridge never answers); 0 waits as long as the command takes.
 function ext(cmd, args = {}, timeoutMs = 0) {
@@ -562,7 +571,7 @@ async function renderDetail() {
   $('.dNotes', pane).value = job.notes || '';
   $('.dApplyUrl', pane).value = job.applyUrl || '';
   renderOriginal(pane, job);
-  $('.extHint', pane).textContent = extHintText();
+  renderExtHint();
   renderPeople(job);
   applyCollapsed(pane, job);
   updateTailorButton();
@@ -953,6 +962,10 @@ document.addEventListener('click', async e => {
       setupMsg('');
       loadSetup();
     } catch (err) { setupMsg(err.message, true); }
+  } else if (t.id === 'setupExt' || t.id === 'setupExtPage') {
+    try { setupMsg(await openExtensionSetup(t.id === 'setupExt')); } catch (err) { setupMsg(err.message, true); }
+  } else if (t.classList.contains('extSetup')) {
+    $('#setupTab').classList.remove('hidden'); $('#setupTab').click();
   } else if (t.id === 'setupCheck') {
     loadSetup();
   } else if (t.id === 'setupInstall') {
@@ -1475,6 +1488,7 @@ const busyTask = kind => S.tasks.find(x => x.kind === kind && (x.status === 'run
 
 async function loadSetup() {
   clearTimeout(loadSetup.t);
+  if (SETUP.kind === undefined) SETUP.kind = await browserKind();
   let st;
   try { st = await api('/api/setup'); } catch (err) { return setupMsg(err.message, true); }
   showSetupTab(st);
@@ -1484,7 +1498,8 @@ async function loadSetup() {
     $('#setupSteps').innerHTML = `<li class="${st.agent.ok ? 'ok' : ''}"><h3>OpenAI Codex</h3>
       <p>${st.agent.ok ? esc(st.agent.version) : esc(st.agent.error || 'Codex is not ready')}</p>
       <p>Install: <code>npm install -g @openai/codex</code>. Sign in from a terminal: <code>codex login</code>, then press Check again.</p></li>
-      <li class="${st.resume ? 'ok' : ''}"><h3>Resume</h3><p>${st.resume ? 'Resume is ready.' : 'Add your resume in Resume &amp; profile, or import a PDF in Settings → Resume.'}</p></li>`;
+      <li class="${st.resume ? 'ok' : ''}"><h3>Resume</h3><p>${st.resume ? 'Resume is ready.' : 'Add your resume in Resume &amp; profile, or import a PDF in Settings → Resume.'}</p></li>`
+      + extStep();
     setupMsg(st.done ? 'Ready to use Codex.' : 'Complete the steps above, then check again.');
     return;
   }
@@ -1514,13 +1529,53 @@ async function loadSetup() {
       <button class="pickResume" ${ready ? '' : 'disabled title="After steps 1 and 2"'}>Choose PDF…</button></div>`;
   $('#setupSteps').innerHTML = step(st.agent.installed, 'Install Claude Code', claudeBody)
     + step(st.agent.loggedIn, 'Log in to your Claude account', authBody)
-    + step(st.resume, 'Add your resume', resumeBody);
+    + step(st.resume, 'Add your resume', resumeBody)
+    + extStep();
   if (st.done) setupMsg('All set. Go to Jobs and press “Find new jobs”.');
   else if ($('#setupMsg').textContent.startsWith('All set')) setupMsg('');
   // Keep checking while something is in progress and the tab is open.
   const waiting = installing || reading || (st.agent.installed && !st.agent.loggedIn && Date.now() - SETUP.loginAt < 5 * 60000);
   if (waiting && !$('#viewSetup').classList.contains('hidden')) loadSetup.t = setTimeout(async () => { await refresh(); loadSetup(); }, 4000);
 }
+// Last Setup step, optional: the browser extension that fills forms in this browser with your logins.
+// A browser does not let a program install it, so the button opens its extensions page and the folder, and copies the path.
+function extStep() {
+  const loaded = document.documentElement.dataset.jhExtension;
+  const old = loaded && S.extensionVersion && loaded !== S.extensionVersion;
+  const head = '<h3>Browser extension <span class="muted small">(optional)</span></h3>';
+  if (SETUP.kind === 'firefox' || SETUP.kind === 'safari') {
+    return `<li>${head}<p class="muted">Form filling works only in Chromium browsers (Chrome, Edge, Brave, Opera, Yandex, Vivaldi).</p></li>`;
+  }
+  const page = `<code>${extensionsPage(SETUP.kind)}</code>`;
+  if (old) {
+    return `<li>${head}<p class="errText">Out of date: the browser has ${esc(loaded)}, the folder has ${esc(S.extensionVersion)}.</p>
+      <p class="setupAct"><button id="setupExtPage" class="primary">Open extensions page</button>
+      <span class="muted small">Press ↻ on “Job Hunter form filler” there, then come back.</span></p></li>`;
+  }
+  if (loaded) return `<li class="ok">${head}<p class="muted">Connected (${esc(loaded)}). Forms are filled in this browser, with your logins.</p></li>`;
+  return `<li>${head}<p class="muted">Fills application forms right here, with your logins. Without it the form opens in a separate window where you are not signed in.</p>
+    <p class="setupAct"><button id="setupExt" class="primary">Install extension</button>
+    <span class="muted small">Opens ${page} and the extension folder, and copies the folder path</span></p>
+    <ol class="extSteps">
+      <li>On ${page}, turn on <b>Developer mode</b> (a switch at the top right, or bottom left in Edge).</li>
+      <li>Press <b>Load unpacked</b>, paste the path with Ctrl+V (⌘⇧G then ⌘V on a Mac) and press <b>Select Folder</b>.
+        Or drag the <code>extension</code> folder onto the extensions page.</li>
+      <li>Come back here: this step turns green by itself.</li>
+    </ol>
+    ${SETUP.extFolder ? `<p class="muted small">Folder: <code>${esc(SETUP.extFolder)}</code></p>` : ''}</li>`;
+}
+async function openExtensionSetup(folder = true) {
+  const r = await api('/api/setup/extension', { method: 'POST', body: { browser: SETUP.kind, folder } });
+  SETUP.extFolder = r.folder;
+  let copied = false;
+  if (folder) { try { await navigator.clipboard.writeText(r.folder); copied = true; } catch (_) { /* no clipboard access */ } }
+  loadSetup();
+  return (r.pageOpened ? `${r.page} opened in a new tab.` : `Open ${r.page} in this browser (type it in the address bar).`)
+    + (copied ? ' The folder path is copied.' : '');
+}
+// The extension connects to open app pages on its own, so the step turns green without a reload.
+window.addEventListener('jh-extension', () => { if (!$('#viewSetup').classList.contains('hidden')) loadSetup(); });
+
 // Claude Code / OpenAI Codex switch above the steps; the steps below follow the choice.
 function renderSetupProvider(st) {
   const b = (id, name) => `<button class="${st.provider === id ? 'primary' : ''}" data-setup-provider="${id}" aria-pressed="${st.provider === id}">${name}</button>`;
