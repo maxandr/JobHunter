@@ -114,6 +114,7 @@ function renderTasks() {
     }
     if (t.status === 'done' && t.kind === 'people') info = `<span class="muted">hiring ${t.result.hiring}, referrers ${t.result.referrers}, referral program: ${esc(t.result.referral)}</span>`;
     if (t.status === 'done' && t.kind === 'answer') info = `<span class="muted">${esc(t.result)}</span>`;
+    if (t.status === 'done' && t.kind === 'original') info = `<span class="muted">${t.result.found ? 'found on ' + esc(t.result.source || 'the company site') : 'not found on the company site'}</span>`;
     if (t.status === 'done' && t.kind === 'refresh') info = `<span class="muted">fit now ${t.result.job.fitScore ?? '–'}</span>`;
     if (t.status === 'done' && t.kind === 'search') info = `<span class="muted">found ${t.result.found}, new ${t.result.added}${t.result.tooOld ? ', skipped ' + t.result.tooOld + ' too old' : ''}${t.result.notes ? ' — ' + esc(t.result.notes) : ''}</span>`;
     if (t.status === 'done' && t.kind === 'apply') {
@@ -268,7 +269,7 @@ function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } c
 function updateTailorButton() {
   const b = $('#detail .dTailor');
   if (!b) return;
-  const busy = S.tasks.some(t => t.jobId === S.sel && t.kind !== 'people' && (t.status === 'running' || t.status === 'queued'));
+  const busy = S.tasks.some(t => t.jobId === S.sel && t.kind !== 'people' && t.kind !== 'original' && (t.status === 'running' || t.status === 'queued'));
   const job = S.jobs.find(j => j.id === S.sel);
   const pb = $('#detail .dPeople');
   if (pb) {
@@ -292,6 +293,12 @@ function updateTailorButton() {
     const writing = S.tasks.some(t => t.jobId === S.sel && t.kind === 'letter' && (t.status === 'running' || t.status === 'queued'));
     lb.disabled = busy;
     lb.innerHTML = writing ? '<span class="spinner"></span>Writing…' : 'Regenerate letter';
+  }
+  const o = $('#detail .dOriginal');
+  if (o) {
+    const st = (S.tasks.find(t => t.jobId === S.sel && t.kind === 'original' && (t.status === 'running' || t.status === 'queued')) || {}).status;
+    o.disabled = !!st;
+    o.innerHTML = st === 'running' ? '<span class="spinner"></span>Searching…' : st === 'queued' ? 'Queued…' : '⌕ Find original';
   }
   const r = $('#detail .dRefresh');
   if (r) {
@@ -548,11 +555,25 @@ async function renderDetail() {
   if (job.url) link.href = job.url; else link.remove();
   $('.dNotes', pane).value = job.notes || '';
   $('.dApplyUrl', pane).value = job.applyUrl || '';
+  renderOriginal(pane, job);
   $('.extHint', pane).textContent = extHintText();
   renderPeople(job);
   applyCollapsed(pane, job);
   updateTailorButton();
   await renderDocs(job);
+}
+
+// What "Find original" found, under the Apply link field.
+function renderOriginal(pane, job) {
+  const box = $('.dOriginalInfo', pane);
+  const o = job.original;
+  box.classList.toggle('hidden', !o);
+  if (!o) return;
+  const acct = o.needsAccount === 'no' ? ' · no account needed' : o.needsAccount === 'yes' ? ' · needs an account there' : '';
+  const used = o.found && job.applyUrl === o.url ? ' — set as the application link' : o.found ? ' — not used: your own link above stays' : '';
+  box.innerHTML = o.found
+    ? `<b>Original:</b> <a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.source || hostOf(o.url))} ↗</a>${acct}${o.confidence !== 'high' ? ` · ${esc(o.confidence)} confidence` : ''}${used}${o.notes ? '<br>' + esc(o.notes) : ''}`
+    : `<b>Original not found.</b> ${esc(o.notes)}`;
 }
 
 // ---------- Skipped: ask why once; the reason goes to the profile ----------
@@ -979,6 +1000,11 @@ document.addEventListener('click', async e => {
     if (!p) return;
     await navigator.clipboard.writeText(p.message);
     t.textContent = 'Copied'; setTimeout(() => t.textContent = 'Copy message', 1200);
+  } else if (t.classList.contains('dOriginal')) {
+    try {
+      await api(`/api/jobs/${job.id}/original`, { method: 'POST' });
+      refresh();
+    } catch (err) { alert(err.message); }
   } else if (t.classList.contains('dRefresh')) {
     try {
       await api(`/api/jobs/${job.id}/refresh`, { method: 'POST' });

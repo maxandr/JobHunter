@@ -29,8 +29,10 @@ try {
 
 // ---------- task queue: up to config.maxParallel claude processes at once ----------
 // Short tasks go first, so a pasted link doesn't wait behind a 20-minute search.
-const PRIORITY = { apply: 0, answer: 0, analyze: 1, refresh: 1, tailor: 1, people: 1, resume: 2, search: 3 };
+const PRIORITY = { apply: 0, answer: 0, analyze: 1, refresh: 1, original: 1, tailor: 1, people: 1, resume: 2, search: 3 };
 // These never run twice at once: two searches would find the same jobs, two form fills would fight over one browser.
+// Side tasks on one job that only add info to it, so they never block Refresh / Generate on that job.
+const SIDE_TASKS = new Set(['people', 'original']);
 const ONE_AT_A_TIME = new Set(['search', 'apply', 'resume', 'setup']);
 const tasks = [];
 let running = 0;
@@ -346,7 +348,7 @@ async function handle(req, res) {
     return send(res, 202, publicTask(t));
   }
 
-  const jm = p.match(/^\/api\/jobs\/([a-z0-9-]+)(\/docs|\/tailor|\/letter|\/refresh|\/apply|\/answers|\/file|\/people)?$/i);
+  const jm = p.match(/^\/api\/jobs\/([a-z0-9-]+)(\/docs|\/tailor|\/letter|\/refresh|\/apply|\/answers|\/file|\/people|\/original)?$/i);
   if (jm) {
     const [, id, sub] = jm;
     if (!sub && m === 'PATCH') {
@@ -370,11 +372,21 @@ async function handle(req, res) {
     if (sub === '/refresh' && m === 'POST') {
       const job = store.jobs().find(j => j.id === id);
       if (!job) return send(res, 404, { error: 'Not found' });
-      if (tasks.some(t => t.jobId === id && t.kind !== 'people' && (t.status === 'queued' || t.status === 'running'))) {
+      if (tasks.some(t => t.jobId === id && !SIDE_TASKS.has(t.kind) && (t.status === 'queued' || t.status === 'running'))) {
         return send(res, 409, { error: 'Already working on this job' });
       }
       const t = enqueue('refresh', `Refreshing: ${job.company} — ${job.title}`,
         log => actions.refreshJob(id, { onLog: log }), id);
+      return send(res, 202, publicTask(t));
+    }
+    if (sub === '/original' && m === 'POST') {
+      const job = store.jobs().find(j => j.id === id);
+      if (!job) return send(res, 404, { error: 'Not found' });
+      if (tasks.some(t => t.jobId === id && t.kind === 'original' && (t.status === 'queued' || t.status === 'running'))) {
+        return send(res, 409, { error: 'Already looking for the original of this job' });
+      }
+      const t = enqueue('original', `Finding original posting: ${job.company} — ${job.title}`,
+        log => actions.findOriginal(id, { onLog: log }), id);
       return send(res, 202, publicTask(t));
     }
     if (sub === '/people' && m === 'POST') {
@@ -430,7 +442,7 @@ async function handle(req, res) {
       const b = await readBody(req);
       const job = store.jobs().find(j => j.id === id);
       if (!job) return send(res, 404, { error: 'Not found' });
-      if (tasks.some(t => t.jobId === id && t.kind !== 'people' && (t.status === 'queued' || t.status === 'running'))) {
+      if (tasks.some(t => t.jobId === id && !SIDE_TASKS.has(t.kind) && (t.status === 'queued' || t.status === 'running'))) {
         return send(res, 409, { error: 'Already working on this job' });
       }
       let lang = '';
@@ -443,7 +455,7 @@ async function handle(req, res) {
       const b = await readBody(req);
       const job = store.jobs().find(j => j.id === id);
       if (!job) return send(res, 404, { error: 'Not found' });
-      if (tasks.some(t => t.jobId === id && t.kind !== 'people' && (t.status === 'queued' || t.status === 'running'))) {
+      if (tasks.some(t => t.jobId === id && !SIDE_TASKS.has(t.kind) && (t.status === 'queued' || t.status === 'running'))) {
         return send(res, 409, { error: 'Already working on this job' });
       }
       let lang = '';
