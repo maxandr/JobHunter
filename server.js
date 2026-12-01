@@ -385,7 +385,7 @@ async function handle(req, res) {
       if (tasks.some(t => t.jobId === id && t.kind === 'original' && (t.status === 'queued' || t.status === 'running'))) {
         return send(res, 409, { error: 'Already looking for the original of this job' });
       }
-      const t = enqueue('original', `Finding original posting: ${job.company} — ${job.title}`,
+      const t = enqueue('original', `Finding original: ${job.company} — ${job.title}`,
         log => actions.findOriginal(id, { onLog: log }), id);
       return send(res, 202, publicTask(t));
     }
@@ -502,7 +502,7 @@ server.on('listening', () => {
   console.log(`Job Hunter is running: http://localhost:${port}  (type "restart" or "exit" here)`);
   // Pull the latest resume PDF on every start (Claude runs only if the PDF changed).
   if (config.resumeSyncOnStart && (config.resumeDrive || config.resumePdfPath)) {
-    enqueue('resume', 'Checking the resume PDF for changes', log => syncResume({ onLog: log }));
+    enqueue('resume', 'Checking resume PDF', log => syncResume({ onLog: log }));
   }
   // Find out if the claude.ai account has Perplexity, so runs don't offer Claude a tool it doesn't have.
   if (config.aiProvider !== 'codex') checkPerplexity(config.claudeBin);

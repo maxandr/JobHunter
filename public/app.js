@@ -11,6 +11,7 @@ S.find = ''; // text in the job search box
 S.adding = new Set(); // ids of "Add" tasks whose job should open as soon as it lands
 S.fresh = null; // the just-added job, highlighted in the list for a few seconds
 S.closedTasks = new Set(); // finished tasks closed with ✕ in the task bar
+S.openTasks = new Set(); // task-bar rows whose note was clicked open in full
 try {
   const a = localStorage.getItem('ageFilter'); if (a !== null) S.age = a;
   S.closedTasks = new Set(JSON.parse(localStorage.getItem('closedTasks') || '[]'));
@@ -114,13 +115,13 @@ function renderTasks() {
     }
     if (t.status === 'done' && t.kind === 'people') info = `<span class="muted">hiring ${t.result.hiring}, referrers ${t.result.referrers}, referral program: ${esc(t.result.referral)}</span>`;
     if (t.status === 'done' && t.kind === 'answer') info = `<span class="muted">${esc(t.result)}</span>`;
-    if (t.status === 'done' && t.kind === 'original') info = `<span class="muted">${t.result.found ? 'found on ' + esc(t.result.source || 'the company site') : 'not found on the company site'}</span>`;
+    if (t.status === 'done' && t.kind === 'original') info = `<span class="muted">${t.result.found ? 'found on ' + esc(t.result.source || 'company site') : 'not found'}</span>`;
     if (t.status === 'done' && t.kind === 'refresh') info = `<span class="muted">fit now ${t.result.job.fitScore ?? '–'}</span>`;
     if (t.status === 'done' && t.kind === 'search') info = `<span class="muted">found ${t.result.found}, new ${t.result.added}${t.result.tooOld ? ', skipped ' + t.result.tooOld + ' too old' : ''}${t.result.notes ? ' — ' + esc(t.result.notes) : ''}</span>`;
     if (t.status === 'done' && t.kind === 'apply') {
       const r = { ...t.result, ...(S.fillReports[t.id] || {}) };
       info = r.filled == null ? '<span class="muted">answers ready, filling the page…</span>'
-        : `<span class="muted">filled ${r.filled} of ${r.total} fields${r.uploaded ? `, attached ${r.uploaded} file(s)` : ''} — check and submit yourself${r.left.length ? '. Left for you: ' + esc(r.left.join('; ')) : ''}</span>`;
+        : `<span class="muted">${r.filled}/${r.total} fields${r.uploaded ? `, ${r.uploaded} file(s)` : ''} — check and submit${r.left.length ? '. Left for you: ' + esc(r.left.join('; ')) : ''}</span>`;
     }
     if (t.status === 'failed') info =`<span>${esc(t.error)}</span>`;
     const st = t.status === 'running' ? '<span class="spinner"></span>Working' : t.status === 'queued' ? 'Queued'
@@ -132,7 +133,12 @@ function renderTasks() {
     // How long it ran and how many tokens it used, once it has finished (cost in the tooltip).
     const stats = t.startedAt && t.finishedAt
       ? `<span class="taskStats" title="${t.costUsd ? '$' + t.costUsd.toFixed(2) : ''}">${fmtDuration(t.finishedAt - t.startedAt)}${t.tokens ? ' · ' + fmtTokens(t.tokens) + ' tokens' : ''}</span>` : '';
-    return `<div class="task ${t.status}" title="${esc(t.log.join('\n'))}"><span class="st">${st}</span>${agent}<span class="taskLabel">${esc(t.label)}</span><div class="taskInfo">${info}</div>${stats}${stop}</div>`;
+    const infoCls = info ? (S.openTasks.has(t.id) ? 'open' : 'clamp') : '';
+    const linked = t.jobId && S.jobs.some(j => j.id === t.jobId);
+    const label = linked
+      ? `<span class="taskLabel taskJob" data-job="${esc(t.jobId)}" title="Open this job — ${esc(t.label)}">${esc(t.label)}</span>`
+      : `<span class="taskLabel" title="${esc(t.label)}">${esc(t.label)}</span>`;
+    return `<div class="task ${t.status}" title="${esc(t.log.join('\n'))}"><span class="st">${st}</span>${agent}${label}<div class="taskInfo ${infoCls}" data-task="${t.id}">${info}</div>${stats}${stop}</div>`;
   }).join('');
   $('#searchBtn').disabled = S.tasks.some(t => t.kind === 'search' && (t.status === 'running' || t.status === 'queued'));
 }
@@ -865,6 +871,29 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('click', async e => {
+  // A task's name opens the job it worked on (search and resume tasks have none).
+  const tj = e.target.closest('.taskJob');
+  if (tj) {
+    const id = tj.dataset.job;
+    if (!S.jobs.some(j => j.id === id)) return;
+    $('.tab[data-view="jobs"]').click();
+    S.sel = id; S.editing = false;
+    // Make sure the row is visible even if the current filter would hide it.
+    if (!filtered().some(j => j.id === id)) { S.filter = 'all'; S.find = ''; $('#findInput').value = ''; S.fresh = id; }
+    renderList(); renderDetail();
+    requestAnimationFrame(() => {
+      const row = $(`#jobList .jobRow[data-id="${id}"]`);
+      if (row) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+    return;
+  }
+  const info = e.target.closest('.taskInfo.clamp, .taskInfo.open');
+  if (info && !e.target.closest('a, button')) {
+    const id = info.dataset.task;
+    if (S.openTasks.has(id)) S.openTasks.delete(id); else S.openTasks.add(id);
+    renderTasks();
+    return;
+  }
   const t = e.target.closest('button, .jobRow');
   if (!t) return;
   const job = S.jobs.find(j => j.id === S.sel);
