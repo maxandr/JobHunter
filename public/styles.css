@@ -345,6 +345,14 @@ table.usage { width: 100%; border-collapse: collapse; font-size: 13px; }
 .faqItem summary { cursor: pointer; font-weight: 500; }
 .faqItem summary:hover { color: var(--accent, var(--ink)); }
 .faqItem p { margin: 10px 0 0; line-height: 1.55; color: var(--muted); max-width: 72ch; }
+.aboutWrap h1 { display: flex; align-items: center; gap: 10px; }
+.aboutWrap h1 .logo { width: 22px; height: 22px; }
+.aboutWrap h2 { margin-top: 26px; }
+.aboutWrap > p { max-width: 72ch; }
+.aboutLinks { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 4px; }
+.aboutList { margin: 0; padding-left: 18px; max-width: 72ch; line-height: 1.55; color: var(--muted); }
+.aboutList li { margin: 4px 0; }
+.aboutList b { color: var(--ink); font-weight: 550; }
 .rawBox summary { cursor: pointer; color: var(--muted); font-weight: 500; }
 .rawBox summary:hover { color: var(--ink); }
 .rawBox textarea { width: 100%; margin: 12px 0; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; resize: vertical; }

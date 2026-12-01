@@ -925,6 +925,7 @@ document.addEventListener('click', async e => {
     $('#viewSettings').classList.toggle('hidden', t.dataset.view !== 'settings');
     $('#viewSetup').classList.toggle('hidden', t.dataset.view !== 'setup');
     $('#viewFaq').classList.toggle('hidden', t.dataset.view !== 'faq');
+    $('#viewAbout').classList.toggle('hidden', t.dataset.view !== 'about');
     if (t.dataset.view === 'setup') loadSetup();
     if (t.dataset.view === 'resume') loadTexts();
     if (t.dataset.view === 'sources') loadSources();
