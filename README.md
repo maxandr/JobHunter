@@ -99,4 +99,4 @@ Use at your own risk. Not affiliated with LinkedIn, Anthropic, OpenAI or any job
 
 Job Hunter is free. If it helped, you can [support it with a donation](https://buy.stripe.com/28E3cxdwfg239VQ9RBbfO01).
 
-[MIT](LICENSE). Inter font under the SIL OFL. ATS scoring ported from [Resume Matcher](https://github.com/srbhr/Resume-Matcher) (Apache-2.0, see [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES)).
+[MIT](LICENSE). Geist fonts under the SIL OFL. ATS scoring ported from [Resume Matcher](https://github.com/srbhr/Resume-Matcher) (Apache-2.0, see [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES)).

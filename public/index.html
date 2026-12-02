@@ -211,7 +211,7 @@
     </ul>
 
     <h2>License &amp; credits</h2>
-    <p class="muted">MIT. Inter font under the SIL OFL. ATS scoring ported from
+    <p class="muted">MIT. Geist fonts under the SIL OFL. ATS scoring ported from
       <a href="https://github.com/srbhr/Resume-Matcher" target="_blank" rel="noopener">Resume Matcher</a> (Apache-2.0).
       Not affiliated with LinkedIn, Anthropic, OpenAI or any job site. Use at your own risk and check everything before it goes out.</p>
     <p class="muted">Job Hunter is free. If it helped, you can
@@ -333,17 +333,16 @@
 
 <template id="detailTpl">
   <div class="dHead">
-    <div>
+    <div class="dName">
+      <div class="dKicker"><span class="dStatusTag"></span><span class="dCompany"></span></div>
       <h1 class="dTitle"></h1>
-      <div class="dCompany"></div>
     </div>
     <div class="fitBig"></div>
   </div>
+  <dl class="dFacts" aria-label="Pay, location, posting date and source"></dl>
   <div class="dMeta"></div>
   <section data-coll="about"><div class="cHead"><span class="cArrow">▾</span>Summary<span class="cHint"></span></div>
     <div class="aboutBox"><p class="dSummary"></p><p class="dReason muted"></p></div></section>
-  <section data-coll="salary"><div class="cHead"><span class="cArrow">▾</span>Pay<span class="cHint"></span></div>
-    <div class="dSalary"></div></section>
   <div class="dActions">
     <select class="dStatus"></select>
     <a class="dLink button" target="_blank" rel="noopener">Open posting ↗</a>

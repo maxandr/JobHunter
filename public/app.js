@@ -197,7 +197,7 @@ function renderFilters() {
   const opts = [['active', 'Active'], ...(counts.starred || S.filter === 'starred' ? [['starred', '★']] : []),
     ...STATUSES.filter(([k]) => counts[k]), ['all', 'All']];
   $('#statusFilters').innerHTML = opts.map(([k, l]) =>
-    `<button class="chip ${S.filter === k ? 'on' : ''}" data-f="${k}">${l}${counts[k] ? ' ' + counts[k] : ''}</button>`).join('');
+    `<button class="chip ${S.filter === k ? 'on' : ''}" data-f="${k}">${l}${counts[k] ? ` <span class="mono">${counts[k]}</span>` : ''}</button>`).join('');
 }
 
 function renderList() {
@@ -214,14 +214,14 @@ function renderList() {
   el.innerHTML = list.map(j => `
     <div class="jobRow ${j.id === S.sel ? 'sel' : ''} ${j.id === S.fresh ? 'fresh' : ''}" data-id="${j.id}">
       <div class="t">${esc(j.title)}</div>
-      <div class="fit ${fitClass(j.fitScore)}">${j.fitScore ?? '–'}</div>
+      <div class="fit ${fitClass(j.fitScore)}${j.fitScore >= 85 ? ' top' : ''}">${j.fitScore ?? '–'}</div>
       <button class="star ${j.starred ? 'on' : ''}" data-id="${j.id}" title="${j.starred ? 'Remove from favorites' : 'Add to favorites'}"
         aria-label="${j.starred ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${!!j.starred}">${j.starred ? '★' : '☆'}</button>
       <div class="c">${esc(j.company)}${j.remote ? ' · ' + esc(j.remote) : ''}</div>
       <div class="badges">
         ${j.id === S.fresh ? '<span class="badge new">just added</span>' : ''}
         ${statusBadge(j)}
-        <span class="badge ${ageDays(j.posted) == null ? 'warn' : ''}" title="${esc(j.posted ? 'Posted ' + j.posted : 'Posting date unknown')}">${ageText(ageDays(j.posted))}</span>
+        <span class="badge ${ageDays(j.posted) == null ? 'warn' : 'num'}" title="${esc(j.posted ? 'Posted ' + j.posted : 'Posting date unknown')}">${ageText(ageDays(j.posted))}</span>
         ${salaryBadge(j)}
         ${j.hasDocs ? '<span class="badge">CV ready</span>' : ''}
         ${j.source ? `<span class="badge">${esc(j.source.length > 22 ? j.source.slice(0, 21) + "…" : j.source)}</span>` : ''}
@@ -241,32 +241,40 @@ function statusBadge(j) {
 // ---------- salary: the posting's own range, or Claude's market estimate when the posting has no figure ----------
 const statedSalary = j => /\d/.test(j.salary || '');
 
+// Short form of a pay range: "$140,000 to $200,000 per year" → "$140k–$200k/yr"
+const shortPay = s => String(s || '').replace(/(\d+),000\b/g, '$1k')
+  .replace(/([\dk])\s*(?:to|-|–|—)\s*(?=[$€£¥₹]|\d)/gi, '$1–')
+  .replace(/\s*(?:per|\/|a)\s*(?:year|yr|annum)\b.*$/i, '/yr')
+  .replace(/\s*(?:per|\/|an)\s*(?:hour|hr)\b.*$/i, '/h');
+
 function salaryBadge(j) {
   const s = statedSalary(j) ? j.salary : j.salaryEstimate ? '≈ ' + j.salaryEstimate.range : '';
   if (!s) return '';
   const tip = statedSalary(j) ? 'Pay range from the posting' : 'Estimate from market data — the posting gives no figure';
-  // Short form for the list: "$140,000 to $200,000 per year" → "$140k–$200k/yr"
-  const short = s.replace(/(\d+),000\b/g, '$1k')
-    .replace(/([\dk])\s*(?:to|-|–|—)\s*(?=[$€£¥₹]|\d)/gi, '$1–')
-    .replace(/\s*(?:per|\/|a)\s*(?:year|yr|annum)\b.*$/i, '/yr')
-    .replace(/\s*(?:per|\/|an)\s*(?:hour|hr)\b.*$/i, '/h');
-  return `<span class="badge ${statedSalary(j) ? 'pay' : ''}" title="${esc(tip + ': ' + s)}">${esc(short.length > 22 ? short.slice(0, 21) + '…' : short)}</span>`;
+  const short = shortPay(s);
+  return `<span class="badge num ${statedSalary(j) ? 'pay' : ''}" title="${esc(tip + ': ' + s)}">${esc(short.length > 22 ? short.slice(0, 21) + '…' : short)}</span>`;
 }
 
-function salaryHtml(j) {
-  if (statedSalary(j)) {
-    return `<span class="salLabel">Pay range (from the posting)</span><div class="salRange">${esc(j.salary)}</div>`;
-  }
-  const said = j.salary ? `<div class="muted salNote">Posting says: “${esc(j.salary)}”</div>` : '';
+// The strip under the job title: Pay, Location, Posted, Source. Each cell: label, big value, a small line under it.
+function factsHtml(j) {
+  const cell = (label, value, sub, tip = '') => `<div class="dFact"${tip ? ` title="${esc(tip)}"` : ''}>
+    <dt class="cap">${label}</dt><dd class="dFactVal">${value}</dd>${sub ? `<dd class="dFactSub">${sub}</dd>` : ''}</div>`;
   const e = j.salaryEstimate;
-  if (!e) {
-    return `<span class="salLabel">Pay</span><div class="muted">Not stated in the posting. Press “↻ Refresh” to get a market estimate.</div>${said}`;
-  }
-  const src = e.sources.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(hostOf(u) || 'source ' + (i + 1))}</a>`).join(', ');
-  return `<span class="salLabel">Expected pay <span class="badge warn">estimate</span></span>
-    <div class="salRange">≈ ${esc(e.range)}</div>
-    ${e.basis ? `<div class="muted salNote">${esc(e.basis)}</div>` : ''}
-    ${src ? `<div class="muted salNote">Data: ${src}</div>` : ''}${said}`;
+  const srcLinks = e ? e.sources.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(hostOf(u) || 'source ' + (i + 1))}</a>`).join(', ') : '';
+  const said = j.salary && !statedSalary(j) ? `Posting says: “${j.salary}”` : '';
+  const pay = statedSalary(j)
+    ? cell('Pay · posted', esc(shortPay(j.salary)), e ? `market <span class="mono">≈ ${esc(shortPay(e.range))}</span>` : 'from the posting', j.salary)
+    : e ? cell('Pay · <span class="badge warn">estimate</span>', '≈ ' + esc(shortPay(e.range)), srcLinks ? 'data: ' + srcLinks : 'market estimate',
+      [e.range, e.basis, said].filter(Boolean).join('\n'))
+    : cell('Pay', '—', said ? esc(said) : 'not stated · ↻ Refresh for an estimate');
+  const d = ageDays(j.posted);
+  const when = d == null ? 'Unknown' : d <= 0 ? 'Today' : d === 1 ? '1 day ago' : d + ' days ago';
+  const m = String(j.posted || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const date = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
+  return pay
+    + cell('Location', esc(j.remote || '—'), esc(j.location || ''), [j.remote, j.location].filter(Boolean).join(' · '))
+    + cell('Posted', when, date ? `<span class="mono">${esc(date)}</span>` : 'check the posting', j.posted ? 'Posted ' + j.posted : 'Posting date unknown')
+    + cell('Source', esc(j.source || '—'), `found <span class="mono">${esc(j.foundAt.slice(0, 10))}</span>`, j.source || '');
 }
 
 function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } }
@@ -513,13 +521,19 @@ async function renderDetail() {
   pane.append($('#detailTpl').content.cloneNode(true));
   $('.dTitle', pane).textContent = job.title;
   $('.dCompany', pane).textContent = job.company;
-  $('.fitBig', pane).innerHTML = `<span class="fit ${fitClass(job.fitScore)}">${job.fitScore ?? '–'}</span><small>fit</small>`;
-  $('.dMeta', pane).innerHTML = [job.remote, job.location, job.language && 'lang: ' + job.language,
-    job.posted ? `posted ${job.posted} (${ageText(ageDays(job.posted))})` : 'posting date unknown', job.source, 'found ' + job.foundAt.slice(0, 10),
-    job.refreshedAt && 'refreshed ' + job.refreshedAt.slice(0, 10),
-    job.appliedAt && `applied ${job.appliedAt.slice(0, 10)} (${ageText(ageDays(job.appliedAt))})`]
-    .filter(Boolean).map(x => `<span class="badge">${esc(x)}</span>`).join('');
-  $('.dSalary', pane).innerHTML = salaryHtml(job);
+  $('.dStatusTag', pane).innerHTML = statusBadge(job);
+  // The big fit number, with its parts as small tags next to it ("skills 30/35").
+  const FIT_TAG = { stack: 'skills', seniority: 'exp', domain: 'domain', location: 'loc', preferences: 'prefs' };
+  const fitTags = (job.fitBreakdown || []).map(b =>
+    `<span class="tagw" title="${esc(b.label)}">${FIT_TAG[b.key] || esc(b.key)} ${b.points}/${b.max}</span>`).join('');
+  $('.fitBig', pane).innerHTML = `<span class="fit ${fitClass(job.fitScore)}">${job.fitScore ?? '–'}</span>` +
+    (fitTags ? `<span class="fitTags" aria-label="Fit breakdown">${fitTags}</span>` : '<small>fit</small>');
+  $('.dFacts', pane).innerHTML = factsHtml(job);
+  // What the strip has no cell for.
+  $('.dMeta', pane).innerHTML = [job.language && 'Language: ' + job.language,
+    job.refreshedAt && `Refreshed <span class="mono">${esc(job.refreshedAt.slice(0, 10))}</span>`,
+    job.appliedAt && `Applied <span class="mono">${esc(job.appliedAt.slice(0, 10))}</span> (${ageText(ageDays(job.appliedAt))})`]
+    .filter(Boolean).map(x => `<span class="dMetaItem">${x.startsWith('Language') ? esc(x) : x}</span>`).join('');
   $('.dSummary', pane).textContent = job.summary;
   $('.dReason', pane).textContent = job.fitReason;
   const ev = document.createElement('p');
@@ -535,7 +549,7 @@ async function renderDetail() {
       const pct = b.max ? Math.round(b.points / b.max * 100) : 0;
       return `<div class="bdRow">
         <div class="bdHead"><span>${esc(b.label)}</span><span class="bdPts ${fitClass(pct)}">${b.points} / ${b.max}</span></div>
-        <div class="bdBar"><span class="${fitClass(pct)}" style="width:${pct}%"></span></div>
+        <div class="bdBar"><span class="${fitClass(pct)}" style="width:${pct}%;--p:${pct}"></span></div>
         <div class="bdNote muted">${esc(b.note)}</div></div>`;
     }).join('');
     $('[data-coll="apply"]', pane).after(collSection('fit', 'Fit breakdown', bd));
@@ -545,23 +559,34 @@ async function renderDetail() {
     const have = reqs.filter(r => r.inResume);
     const miss = reqs.filter(r => !r.inResume).sort((a, b) => (a.importance === 'required' ? 0 : 1) - (b.importance === 'required' ? 0 : 1));
     const added = new Set(S.addedSkills || []);
+    const kind = r => r.importance === 'required'
+      ? '<span class="reqKind required">required</span>' : '<span class="reqKind">nice to have</span>';
+    // One column: Missing, then Covered; the switch in the header shows one of them.
     const rq = document.createElement('div');
-    rq.className = 'reqBox';
-    rq.innerHTML = `${miss.length ? `<div class="reqHead">Not in your resume</div>` : ''}
+    rq.className = 'reqBox reqCols show-' + (S.reqView || 'all');
+    rq.innerHTML = `<div class="reqCol reqColMiss"><div class="reqHead">Missing in your resume · <span class="mono">${miss.length}</span></div>
       ${miss.map(r => `<div class="req miss ${r.importance}">
-          <span class="reqIcon">✕</span>
-          <div><div>${esc(r.text)} <span class="badge">${r.importance === 'required' ? 'required' : 'nice to have'}</span></div>
-          ${r.evidence ? `<div class="muted reqEv">${esc(r.evidence)}</div>` : ''}</div>
+          <span class="reqIcon" aria-label="${r.importance === 'required' ? 'required, missing' : 'missing'}">${r.importance === 'required' ? '!' : '—'}</span>
+          <div class="reqText"><div>${esc(r.text)}</div>${r.evidence ? `<div class="reqEv">${esc(r.evidence)}</div>` : ''}</div>
+          ${kind(r)}
           ${added.has(r.text) ? '<span class="muted reqDone">added to profile ✓</span>'
             : `<button class="ghost reqAdd" data-skill="${esc(r.text)}" title="Adds it to your profile so Claude can use it in CVs and scoring">I have this</button>`}
-        </div>`).join('')}
-      ${have.length ? `<div class="reqHead">Covered by your resume</div>` : ''}
-      ${have.map(r => `<div class="req have"><span class="reqIcon">✓</span>
-          <div><div>${esc(r.text)}</div>${r.evidence ? `<div class="muted reqEv">${esc(r.evidence)}</div>` : ''}</div></div>`).join('')}`;
-    (pane.querySelector('[data-coll="fit"]') || $('[data-coll="apply"]', pane)).after(collSection('reqs', 'Requirements vs your resume', rq,
-      `<span class="reqCount bad">${miss.filter(r => r.importance === 'required').length} required missing</span>
-       <span class="reqCount warn">${miss.filter(r => r.importance === 'nice').length} nice-to-have missing</span>
-       <span class="reqCount ok">${have.length} covered</span>`));
+        </div>`).join('') || '<p class="muted reqNone">Nothing missing.</p>'}</div>
+      <div class="reqCol reqColHave"><div class="reqHead">Covered by your resume · <span class="mono">${have.length}</span></div>
+      ${have.map(r => `<div class="req have"><span class="reqIcon" aria-label="covered">✓</span>
+          <div class="reqText"><div>${esc(r.text)}</div>${r.evidence ? `<div class="reqEv">${esc(r.evidence)}</div>` : ''}</div>
+          ${kind(r)}</div>`).join('') || '<p class="muted reqNone">None of them yet.</p>'}</div>`;
+    const count = imp => {
+      const all = reqs.filter(r => (r.importance === 'required') === (imp === 'required'));
+      return all.length ? `<span class="mono">${all.filter(r => r.inResume).length}/${all.length}</span>` : '';
+    };
+    const req = count('required'), nice = count('nice');
+    const view = S.reqView || 'all';
+    const seg = (v, label, n) => `<button class="chip ${view === v ? 'on' : ''}" data-reqview="${v}">${label} <span class="mono">${n}</span></button>`;
+    $('[data-coll="apply"]', pane).before(collSection('reqs', 'Requirements', rq,
+      `${req ? `<span class="tagw" title="Required: covered by your resume / all">required ${req}</span>` : ''}
+       ${nice ? `<span class="tagw dim" title="Nice to have: covered by your resume / all">nice to have ${nice}</span>` : ''}
+       <span class="reqSwitch" role="group" aria-label="Show">${seg('all', 'All', reqs.length)}${seg('miss', 'Missing', miss.length)}${seg('have', 'Covered', have.length)}</span>`));
   }
   const sel = $('.dStatus', pane);
   sel.innerHTML = STATUSES.map(([k, l]) => `<option value="${k}" ${k === job.status ? 'selected' : ''}>${l}</option>`).join('');
@@ -629,7 +654,6 @@ function collSection(key, title, body, extra = '') {
 
 // The hint stays visible in the header, so a folded block still shows the gist.
 function collapseHint(key, job) {
-  if (key === 'salary') return statedSalary(job) ? job.salary : job.salaryEstimate ? '≈ ' + job.salaryEstimate.range : '';
   if (key === 'fit') return job.fitScore != null ? job.fitScore + ' / 100' : '';
   if (key === 'notes') return (job.notes || '').replace(/\s+/g, ' ').slice(0, 80);
   if (key === 'about') return (job.summary || '').replace(/\s+/g, ' ').slice(0, 100);
@@ -713,9 +737,22 @@ async function renderDocs(job) {
   const tab = S.docTab;
   const text = tab === 'cv' ? d.cv : d.coverLetter;
   const meta = d.meta || {};
+  const diff = renderDiff(d.base, d.cv);
+  // ATS score and what changed vs the base CV, in the block's header, so they show when the block is folded too.
+  // "invented" = what the fact check found in the CV but not in the resume or profile (lib/ats.js factCheck).
+  const docsHead = $('#detail [data-coll="docs"] > .cHead');
+  if (docsHead) {
+    docsHead.querySelectorAll('.atsTag, .docStats').forEach(x => x.remove());
+    const n = v => `<span class="mono">${v}</span>`;
+    const stats = [`${n(diff.stats.changed)} rewritten`, `${n(diff.stats.added)} added`,
+      meta.ats && `${n((meta.warnings || []).length)} invented`].filter(Boolean).join(' · ');
+    docsHead.querySelector('.cHint').insertAdjacentHTML('afterend',
+      (meta.ats ? `<span class="tagw atsTag ${atsTone(meta.ats.cv.overall)}" title="ATS score of the tailored CV">ATS ${meta.ats.cv.overall}</span>` : '')
+      + `<span class="docStats" title="Compared with your base resume; “invented” = numbers or skills not in your resume or profile (see the ATS score tab)">${stats}</span>`);
+  }
   let content;
   if (tab === 'diff') {
-    const { html, stats } = renderDiff(d.base, d.cv);
+    const { html, stats } = diff;
     content = `<div class="dfSummary">
         <span class="df-legend df-mod">~ rewritten ${stats.changed}</span>
         <span class="df-legend df-add">+ added ${stats.added}</span>
@@ -1008,6 +1045,14 @@ document.addEventListener('click', async e => {
   } else if (t.classList.contains('jobRow')) {
     S.sel = t.dataset.id; S.editing = false; S.docTab = 'cv';
     renderList(); renderDetail();
+  } else if (t.dataset.reqview) {
+    // Requirements: All / Missing / Covered. Only classes change, nothing is re-rendered.
+    S.reqView = t.dataset.reqview;
+    const sec = t.closest('[data-coll="reqs"]');
+    sec.querySelectorAll('[data-reqview]').forEach(b => b.classList.toggle('on', b === t));
+    const cols = sec.querySelector('.reqCols');
+    cols.classList.remove('show-all', 'show-miss', 'show-have');
+    cols.classList.add('show-' + S.reqView);
   } else if (t.dataset.f) {
     S.filter = t.dataset.f; S.preFindFilter = null; renderList();
   } else if (t.id === 'searchBtn') {
@@ -1167,7 +1212,10 @@ document.addEventListener('change', async e => {
   if (e.target.classList.contains('dStatus')) {
     const j = await api(`/api/jobs/${S.sel}`, { method: 'PATCH', body: { status: e.target.value } });
     const job = S.jobs.find(x => x.id === S.sel);
-    if (job) { Object.assign(job, j); renderSkip($('#detail'), job); }
+    if (job) {
+      Object.assign(job, j); renderSkip($('#detail'), job);
+      const tag = $('#detail .dStatusTag'); if (tag) tag.innerHTML = statusBadge(job);
+    }
     if (j.status === 'skip' && !j.skipReason) $('#detail .dSkipReason').focus();
     refresh();
   } else if (e.target.id === 'searchAge') {

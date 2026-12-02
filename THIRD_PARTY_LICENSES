@@ -1,6 +1,19 @@
 Third-party code in this project
 ================================
 
+Geist and Geist Mono fonts
+--------------------------
+Source:  https://github.com/vercel/geist-font (npm package "geist" 1.9.2)
+License: SIL Open Font License 1.1 (full text in public/Geist.LICENSE.txt)
+Copyright: (c) 2023 Vercel, in collaboration with basement.studio
+
+  public/GeistVariable.woff2      Geist, variable weight
+  public/GeistMonoVariable.woff2  Geist Mono, variable weight
+
+The fonts are bundled unchanged.
+
+--------------------------------------------------------------------------------
+
 Resume Matcher
 --------------
 Source:  https://github.com/srbhr/Resume-Matcher
