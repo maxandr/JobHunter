@@ -14,6 +14,8 @@
   --good: #62C073; --info: #52A8FF; --violet: #A78BFA; --mid: #F2C46D; --mid-line: #5A4A26; --bad: #FF6166;
   /* the framed work area: a faint grid and "+" crosshairs */
   --grid: #1B1B1D; --cross: #A3A3A3;
+  /* the gauge-and-desk logo */
+  --logo-ink: #C4B5FD; --logo-track: #C4B5FD40;
   --radius: 11px; --r: 9px; --pill: 999px;
   --mono: "Geist Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-family: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -30,6 +32,7 @@
     --tag: #242426; --tag-ink: #FFFFFF; --tag-dim: #E6E6E8; --tag-dim-ink: #171717;
     --good: #1F7A45; --info: #0062D1; --violet: #6E4FD1; --mid: #855600; --mid-line: #E2CB9A; --bad: #C93434;
     --grid: #ECECEE; --cross: #9A9A9A;
+    --logo-ink: #6D28D9; --logo-track: #6D28D933;
     color-scheme: light;
   }
 }
@@ -42,6 +45,7 @@
   --tag: #242426; --tag-ink: #FFFFFF; --tag-dim: #E6E6E8; --tag-dim-ink: #171717;
   --good: #1F7A45; --info: #0062D1; --violet: #6E4FD1; --mid: #855600; --mid-line: #E2CB9A; --bad: #C93434;
   --grid: #ECECEE; --cross: #9A9A9A;
+  --logo-ink: #6D28D9; --logo-track: #6D28D933;
   color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -93,7 +97,18 @@ input[type="checkbox"] { min-height: 0; accent-color: var(--ink); width: 13px; h
 .brand:hover { background: var(--panel); }
 .brand:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .logo { width: 19px; height: 19px; display: inline-block; }
-.brand .logo { width: 28px; height: 28px; border-radius: 7px; }
+.brand .logo { width: 30px; height: 30px; }
+.logoInk { fill: var(--logo-ink); }
+.logoNeedle { stroke: var(--logo-ink); }
+.logoTrack { stroke: var(--logo-track); }
+/* the header logo plays its gauge once on load, then rests on the static pose */
+.brand .logoArc { stroke-dasharray: 100; animation: logoArc 2.2s cubic-bezier(.4,0,.2,1) both; }
+.brand .logoNeedle { transform-origin: 256px 296px; animation: logoNeedle 2.2s cubic-bezier(.4,0,.2,1) both; }
+.brand .logoGlow { opacity: 0; transform-origin: 380px 232px; animation: logoGlow 2.2s ease-out both; }
+@keyframes logoArc { 0%, 10% { stroke-dashoffset: 100 } 60%, 100% { stroke-dashoffset: 0 } }
+@keyframes logoNeedle { 0%, 10% { transform: rotate(-180deg) } 55% { transform: rotate(-22deg) } 65%, 100% { transform: rotate(-29deg) } }
+@keyframes logoGlow { 0%, 57% { opacity: 0; transform: scale(.4) } 70% { opacity: .9; transform: scale(1.15) } 90%, 100% { opacity: 0; transform: scale(1.6) } }
+@media (prefers-reduced-motion: reduce) { .brand .logoArc, .brand .logoNeedle, .brand .logoGlow { animation: none; } .brand .logoNeedle { transform: rotate(-29deg); } }
 /* tabs: a pill segmented control in the middle; the active tab is filled with the ink color */
 .tabs {
   display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; margin: 0 auto; border: 1px solid var(--line);
@@ -456,7 +471,7 @@ table.usage { width: 100%; border-collapse: collapse; font-size: 13px; }
 .faqItem summary:hover { color: var(--accent, var(--ink)); }
 .faqItem p { margin: 9px 0 0; line-height: 1.55; color: var(--muted); max-width: 72ch; }
 .aboutWrap h1 { display: flex; align-items: center; gap: 9px; }
-.aboutWrap h1 .logo { width: 19px; height: 19px; }
+.aboutWrap h1 .logo { width: 24px; height: 24px; vertical-align: -3px; }
 .aboutWrap h2 { margin-top: 23px; }
 .aboutWrap > p { max-width: 72ch; }
 .aboutLinks { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 4px; }
