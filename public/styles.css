@@ -24,27 +24,27 @@
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --bg: #F7F7F8; --panel: #FFFFFF; --list: #FFFFFF;
+    --bg: #EFEBE4; --panel: #FAF8F4; --list: #F7F4EE;
     --ink: #171717; --text-2: #2E2E2E; --muted: #555555; --low: #666666;
-    --line: #E3E3E5; --line-strong: #D0D0D3; --row-line: #ECECEE;
+    --line: #DDD7CD; --line-strong: #CCC5B9; --row-line: #E8E3DA;
     --accent: #1E1E20; --accent-hover: #29292B; --accent-ink: #FFFFFF;
-    --soft: #F0F0F1; --hover: #F4F4F5; --sel: rgba(0,0,0,.04); --sel-bar: #555555;
-    --tag: #242426; --tag-ink: #FFFFFF; --tag-dim: #E6E6E8; --tag-dim-ink: #171717;
+    --soft: #EAE5DC; --hover: #F1EDE6; --sel: rgba(0,0,0,.04); --sel-bar: #555555;
+    --tag: #242426; --tag-ink: #FFFFFF; --tag-dim: #E3DDD2; --tag-dim-ink: #171717;
     --good: #1F7A45; --info: #0062D1; --violet: #6E4FD1; --mid: #855600; --mid-line: #E2CB9A; --bad: #C93434;
-    --grid: #ECECEE; --cross: #9A9A9A;
+    --grid: #E5E0D7; --cross: #9A958C;
     --logo-ink: #6D28D9; --logo-track: #6D28D933;
     color-scheme: light;
   }
 }
 :root[data-theme="light"] {
-  --bg: #F7F7F8; --panel: #FFFFFF; --list: #FFFFFF;
+  --bg: #EFEBE4; --panel: #FAF8F4; --list: #F7F4EE;
   --ink: #171717; --text-2: #2E2E2E; --muted: #555555; --low: #666666;
-  --line: #E3E3E5; --line-strong: #D0D0D3; --row-line: #ECECEE;
+  --line: #DDD7CD; --line-strong: #CCC5B9; --row-line: #E8E3DA;
   --accent: #1E1E20; --accent-hover: #29292B; --accent-ink: #FFFFFF;
-  --soft: #F0F0F1; --hover: #F4F4F5; --sel: rgba(0,0,0,.04); --sel-bar: #555555;
-  --tag: #242426; --tag-ink: #FFFFFF; --tag-dim: #E6E6E8; --tag-dim-ink: #171717;
+  --soft: #EAE5DC; --hover: #F1EDE6; --sel: rgba(0,0,0,.04); --sel-bar: #555555;
+  --tag: #242426; --tag-ink: #FFFFFF; --tag-dim: #E3DDD2; --tag-dim-ink: #171717;
   --good: #1F7A45; --info: #0062D1; --violet: #6E4FD1; --mid: #855600; --mid-line: #E2CB9A; --bad: #C93434;
-  --grid: #ECECEE; --cross: #9A9A9A;
+  --grid: #E5E0D7; --cross: #9A958C;
   --logo-ink: #6D28D9; --logo-track: #6D28D933;
   color-scheme: light;
 }
