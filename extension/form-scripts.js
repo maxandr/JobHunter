@@ -125,7 +125,7 @@ function fillFields(answers, showBanner, files = []) {
     b.id = 'jh-banner';
     b.style.cssText = 'position:fixed;z-index:2147483647;right:16px;bottom:16px;max-width:360px;padding:12px 14px;background:#1d1c1a;'
       + 'color:#fff;font:14px/1.4 system-ui,sans-serif;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.3);cursor:pointer';
-    b.textContent = 'Job Hunter filled the fields outlined in yellow. Check everything, fill what is left and press Submit yourself. (click to hide)';
+    b.textContent = 'MyJobsDesk filled the fields outlined in yellow. Check everything, fill what is left and press Submit yourself. (click to hide)';
     b.onclick = () => b.remove();
     document.body.appendChild(b);
   }

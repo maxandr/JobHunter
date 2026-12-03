@@ -488,7 +488,7 @@ server.on('error', e => {
   fetch(`http://127.0.0.1:${port}/api/root`).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(({ root }) => {
     if (root && path.resolve(root).toLowerCase() === path.resolve(store.ROOT).toLowerCase()) {
       // Started a second time from the same folder: the app is already running, just show it.
-      console.log(`Job Hunter is already running on port ${port}, opening it in the browser.`);
+      console.log(`MyJobsDesk is already running on port ${port}, opening it in the browser.`);
       if (process.argv.includes('--open')) openBrowser();
       return setTimeout(() => process.exit(0), 1500);
     }
@@ -503,7 +503,7 @@ server.on('error', e => {
 const listen = () => server.listen(port, '127.0.0.1');
 listen();
 server.on('listening', () => {
-  console.log(`Job Hunter is running: http://localhost:${port}  (type "start" to open it, "restart" or "exit" here)`);
+  console.log(`MyJobsDesk is running: http://localhost:${port}  (type "start" to open it, "restart" or "exit" here)`);
   // Pull the latest resume PDF on every start (Claude runs only if the PDF changed).
   if (config.resumeSyncOnStart && (config.resumeDrive || config.resumePdfPath)) {
     enqueue('resume', 'Checking resume PDF', log => syncResume({ onLog: log }));

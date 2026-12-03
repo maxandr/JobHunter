@@ -358,13 +358,13 @@ async function applyJob(job, open, submit = false) {
   if (hasExtension()) {
     // A reloaded extension can leave this page talking to nobody; better to say so than to wait forever.
     try { await ext('ping', {}, 3000); } catch (_) {
-      throw new Error(`The browser extension stopped responding. Open ${extensionsPage(kind)}, press ↻ on “Job Hunter form filler”, then reload this page.`);
+      throw new Error(`The browser extension stopped responding. Open ${extensionsPage(kind)}, press ↻ on “MyJobsDesk form filler”, then reload this page.`);
     }
     return applyWithExtension(job, open, url, html, submit);
   }
   // Without the extension the form opens in a separate window without your logins, so ask first.
   if (kind !== 'firefox' && !confirm(`The browser extension is not connected, so the form would open in a separate window without your logins.\n\n`
-    + `To fill in this browser: open ${extensionsPage(kind)}, press ↻ on “Job Hunter form filler” (or install it: Setup tab → Browser extension), then reload this page.\n\n`
+    + `To fill in this browser: open ${extensionsPage(kind)}, press ↻ on “MyJobsDesk form filler” (or install it: Setup tab → Browser extension), then reload this page.\n\n`
     + 'Open in a separate window anyway?')) return null;
   const task = await api(`/api/jobs/${job.id}/apply`, { method: 'POST', body: { open, url, html, submit, browser: kind } });
   refresh();
@@ -1604,7 +1604,7 @@ function extStep() {
   if (old) {
     return `<li>${head}<p class="errText">Out of date: the browser has ${esc(loaded)}, the folder has ${esc(S.extensionVersion)}.</p>
       <p class="setupAct"><button id="setupExtPage" class="primary">Open extensions page</button>
-      <span class="muted small">Press ↻ on “Job Hunter form filler” there, then come back.</span></p></li>`;
+      <span class="muted small">Press ↻ on “MyJobsDesk form filler” there, then come back.</span></p></li>`;
   }
   if (loaded) return `<li class="ok">${head}<p class="muted">Connected (${esc(loaded)}). Forms are filled in this browser, with your logins.</p></li>`;
   return `<li>${head}<p class="muted">Fills application forms right here, with your logins. Without it the form opens in a separate window where you are not signed in.</p>
@@ -1634,7 +1634,7 @@ window.addEventListener('jh-extension', () => { if (!$('#viewSetup').classList.c
 function renderSetupProvider(st) {
   const b = (id, name) => `<button class="${st.provider === id ? 'primary' : ''}" data-setup-provider="${id}" aria-pressed="${st.provider === id}">${name}</button>`;
   const note = SETUP.detected === st.provider && !st.providerChosen
-    ? 'Claude Code is not installed, but Codex is, so Job Hunter uses Codex. Pick Claude Code to switch.' : '';
+    ? 'Claude Code is not installed, but Codex is, so MyJobsDesk uses Codex. Pick Claude Code to switch.' : '';
   $('#setupProvider').innerHTML = `<span class="muted">AI provider:</span>${b('claude', 'Claude Code')}${b('codex', 'OpenAI Codex')}`
     + (note ? `<span class="muted small">${note}</span>` : '');
 }

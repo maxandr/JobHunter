@@ -1,6 +1,6 @@
 <div align="center">
 
-# Job Hunter
+# MyJobsDesk
 
 **A local job-search assistant that runs on your own Claude Code or Codex account.**<br>
 It finds jobs, scores them against your resume, writes a tailored CV and cover letter, and fills in the form.<br>
@@ -12,7 +12,7 @@ You still press Submit.
 ![No dependencies](https://img.shields.io/badge/dependencies-none-lightgrey)
 [![Donate](https://img.shields.io/badge/donate-Stripe-635bff)](https://buy.stripe.com/28E3cxdwfg239VQ9RBbfO01)
 
-<a href="docs/demo.mp4"><img src="docs/demo.gif" alt="Job Hunter demo: job list, fit score, tailored CV, ATS score and changes vs the base CV" width="900"></a>
+<a href="docs/demo.mp4"><img src="docs/demo.gif" alt="MyJobsDesk demo: job list, fit score, tailored CV, ATS score and changes vs the base CV" width="900"></a>
 
 <sub>Demo with a made-up candidate. <a href="docs/demo.mp4">Full-quality video</a></sub>
 
@@ -97,6 +97,6 @@ Use at your own risk. Not affiliated with LinkedIn, Anthropic, OpenAI or any job
 
 ## Support & license
 
-Job Hunter is free. If it helped, you can [support it with a donation](https://buy.stripe.com/28E3cxdwfg239VQ9RBbfO01).
+MyJobsDesk is free. If it helped, you can [support it with a donation](https://buy.stripe.com/28E3cxdwfg239VQ9RBbfO01).
 
 [MIT](LICENSE). Geist fonts under the SIL OFL. ATS scoring ported from [Resume Matcher](https://github.com/srbhr/Resume-Matcher) (Apache-2.0, see [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES)).
