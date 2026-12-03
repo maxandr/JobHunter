@@ -940,6 +940,11 @@ document.addEventListener('click', async e => {
     renderTasks();
     return;
   }
+  if (e.target.closest('.brand')) {
+    e.preventDefault();
+    $('.tab[data-view="jobs"]').click();
+    return;
+  }
   const t = e.target.closest('button, .jobRow');
   if (!t) return;
   const job = S.jobs.find(j => j.id === S.sel);

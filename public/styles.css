@@ -86,8 +86,14 @@ input[type="checkbox"] { min-height: 0; accent-color: var(--ink); width: 13px; h
 .top {
   display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 16px 28px 18px; background: var(--bg); flex-shrink: 0;
 }
-.brand { font-weight: 600; font-size: 14px; letter-spacing: -.02em; display: inline-flex; align-items: center; gap: 9px; min-width: 194px; }
+.brand {
+  font-weight: 600; font-size: 15px; letter-spacing: -.02em; display: inline-flex; align-items: center; gap: 10px; min-width: 194px;
+  color: var(--ink); text-decoration: none; cursor: pointer; padding: 4px 10px 4px 4px; margin: -4px 0 -4px -4px; border-radius: 10px;
+}
+.brand:hover { background: var(--panel); }
+.brand:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .logo { width: 19px; height: 19px; display: inline-block; }
+.brand .logo { width: 28px; height: 28px; border-radius: 7px; }
 /* tabs: a pill segmented control in the middle; the active tab is filled with the ink color */
 .tabs {
   display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; margin: 0 auto; border: 1px solid var(--line);
