@@ -503,7 +503,7 @@ server.on('error', e => {
 const listen = () => server.listen(port, '127.0.0.1');
 listen();
 server.on('listening', () => {
-  console.log(`Job Hunter is running: http://localhost:${port}  (type "restart" or "exit" here)`);
+  console.log(`Job Hunter is running: http://localhost:${port}  (type "start" to open it, "restart" or "exit" here)`);
   // Pull the latest resume PDF on every start (Claude runs only if the PDF changed).
   if (config.resumeSyncOnStart && (config.resumeDrive || config.resumePdfPath)) {
     enqueue('resume', 'Checking resume PDF', log => syncResume({ onLog: log }));
@@ -530,10 +530,13 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', li
   if (['restart', 'r', 'рестарт'].includes(cmd)) {
     console.log('Restarting…');
     shutdown(RESTART_CODE);
+  } else if (['start', 'open', 's', 'o', 'старт'].includes(cmd)) {
+    console.log('Opening http://localhost:' + port);
+    openBrowser();
   } else if (['exit', 'quit', 'q', 'stop'].includes(cmd)) {
     console.log('Stopping…');
     shutdown(0);
   } else if (cmd) {
-    console.log('Commands: restart (r), exit (q)');
+    console.log('Commands: start (s) - open in the browser, restart (r), exit (q)');
   }
 });
