@@ -421,7 +421,15 @@ async function autoApply(job) {
       const errs = s.check && s.check.errors.length ? ' The page says: ' + s.check.errors.join('; ') : '';
       throw new Error(`Pressed “${s.button}”, but the page did not confirm the application was sent.${errs} Check the page.`);
     }
-    await api(`/api/jobs/${job.id}`, { method: 'PATCH', body: { status: 'applied' } });
+    const j = await api(`/api/jobs/${job.id}`, { method: 'PATCH', body: { status: 'applied' } });
+    // Show Applied in the list and the open card before the message: no apply task finishes here,
+    // so refresh() would not redraw the card on its own.
+    const cur = S.jobs.find(x => x.id === job.id);
+    if (cur) Object.assign(cur, j);
+    renderList();
+    if (S.sel === job.id) renderDetail();
+    // Let the browser paint the new status before alert() blocks the page.
+    await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
     alert(`Sent: ${job.company} — ${job.title}. Status set to Applied.`);
   } finally {
     S.autoApply = null;
