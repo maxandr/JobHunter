@@ -26,7 +26,7 @@ You still press Submit.
 
 | | |
 |---|---|
-| 🔎 **Finds jobs** | Web search, LinkedIn public pages, Greenhouse / Lever / Ashby / Workable boards, any site or Telegram channel. Duplicates and closed listings are dropped. |
+| 🔎 **Finds jobs** | Web search, LinkedIn public pages, Greenhouse / Lever / Ashby / Workable boards, a daily index of ~10,000 company boards, any site or Telegram channel. Duplicates and closed listings are dropped. |
 | 🎯 **Scores fit** | 0–100 with a breakdown, plus which requirements your resume covers and which it doesn't. |
 | 💰 **Shows pay** | The posted range, or a market estimate with sources. |
 | 📝 **Tailors the CV** | ATS keywords, no invented experience, a diff against your base CV, and an ATS score. Cover letter included. |
@@ -70,6 +70,7 @@ Run `claude` once to log in. Prefer Codex? `npm install -g @openai/codex`, `code
 - **Your data** is plain files in `data/`: jobs, resume, profile, and a CV and letter per job. Back it up like any folder.
 - **Perplexity** is used automatically if your claude.ai account has the connector, or add a key in `mcp-perplexity.json`.
 - **LinkedIn** may answer "429" if you search too often; turn it off in Settings → Search.
+- **Company boards.** Search also looks through ~10,000 company job boards (Greenhouse, Lever, Ashby) by your "Look for" words. A daily index is downloaded from GitHub (a few MB, kept in `data/`); only the matching postings are opened. Turn it off in Settings → Search. Company list: [LastRound AI ATS Company Directory](https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data/ats-directory), CC BY 4.0.
 
 <details>
 <summary><b>FAQ</b></summary>

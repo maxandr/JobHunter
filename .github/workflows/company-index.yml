@@ -1,0 +1,35 @@
+name: company-index
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Download previous state
+        run: gh release download company-index -p state.json -D prev || true
+      - name: Build index
+        run: node index/build.js --state prev/state.json --out index/out
+      - name: Check the index is not empty
+        run: |
+          jobs=$(node -e "console.log(JSON.parse(require('zlib').gunzipSync(require('fs').readFileSync('index/out/index.json.gz'))).jobs.length)")
+          echo "postings: $jobs"
+          if [ "$jobs" -lt 1000 ]; then echo "Fewer than 1000 postings, not uploading"; exit 1; fi
+      - name: Create release if missing
+        run: |
+          gh release view company-index >/dev/null 2>&1 || gh release create company-index \
+            --title "Company index" \
+            --notes "Daily index of open postings on company job boards, built by .github/workflows/company-index.yml. Company list: LastRound AI ATS Company Directory (CC BY 4.0)." \
+            --latest=false
+      - name: Upload
+        run: gh release upload company-index index/out/index.json.gz index/out/state.json --clobber

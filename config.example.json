@@ -11,6 +11,7 @@
   "effort": { "search": "medium", "analyze": "medium", "tailor": "medium", "resume": "low", "apply": "low" },
   "perplexity": true,
   "linkedin": true,
+  "companyIndex": true,
   "mcpConfig": "",
   "extraAllowedTools": [],
   "maxJobsPerSearch": 15,
