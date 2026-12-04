@@ -12,9 +12,9 @@ You still press Submit.
 ![No dependencies](https://img.shields.io/badge/dependencies-none-lightgrey)
 [![Donate](https://img.shields.io/badge/donate-Stripe-635bff)](https://buy.stripe.com/28E3cxdwfg239VQ9RBbfO01)
 
-<a href="docs/demo.mp4"><img src="docs/demo.gif" alt="MyJobsDesk demo: job list, fit score, tailored CV, ATS score and changes vs the base CV" width="900"></a>
+<a href="docs/promo.mp4"><img src="docs/promo.gif" alt="Still job hunting with a doc full of pluses? MyJobsDesk finds jobs, scores each one against your resume, writes a CV per job with nothing invented, and keeps every application in one place" width="900"></a>
 
-<sub>Demo with a made-up candidate. <a href="docs/demo.mp4">Full-quality video</a></sub>
+<sub>Made-up candidate and companies. <a href="docs/promo.mp4">Full-quality video</a></sub>
 
 </div>
 
@@ -33,6 +33,13 @@ You still press Submit.
 | 🤝 **Finds people** | A recruiter and possible referrers at the company, with a ready LinkedIn note. |
 | 🖊️ **Fills the form** | In your own browser, with your logins, via the extension. Auto apply only when you ask. |
 | 📋 **Tracks it all** | New → Interested → Applied → Interview → Offer. Skip reasons teach future searches. |
+
+<details>
+<summary><b>Longer demo:</b> fit breakdown, people to contact, ATS score and the diff against your base CV</summary>
+
+<a href="docs/demo.mp4"><img src="docs/demo.gif" alt="MyJobsDesk demo: job list, fit score, tailored CV, ATS score and changes vs the base CV" width="900"></a>
+
+</details>
 
 ## Quick start
 
