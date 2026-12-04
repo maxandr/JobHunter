@@ -1,2 +1,13 @@
 *.sh text eol=lf
 *.command text eol=lf
+# cmd.exe is picky about LF-only batch files; release archives are made with git archive, which applies this.
+*.bat text eol=crlf
+
+# Left out of release archives (git archive); the CI checks out the whole repository and is not affected.
+/.github export-ignore
+/.gitattributes export-ignore
+/index export-ignore
+/docs export-ignore
+/design export-ignore
+/test export-ignore
+/ROADMAP.md export-ignore

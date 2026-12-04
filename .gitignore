@@ -30,3 +30,6 @@ ROADMAP.md
 
 # Company index build output
 index/out/
+
+# Node.js bundled into release archives (see .github/workflows/release.yml)
+runtime/

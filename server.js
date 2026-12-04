@@ -308,6 +308,10 @@ async function handle(req, res) {
     const t = enqueue('setup', 'Installing Claude Code', log => setup.installClaude(log));
     return send(res, 202, publicTask(t));
   }
+  if (p === '/api/setup/install-engine' && m === 'POST') {
+    const t = enqueue('setup', 'Installing the form-filling engine', log => setup.installEngine(log));
+    return send(res, 202, publicTask(t));
+  }
   if (p === '/api/setup/login' && m === 'POST') return send(res, 200, setup.openLogin());
   if (p === '/api/setup/extension' && m === 'POST') {
     const b = await readBody(req);

@@ -4,6 +4,8 @@ rem Usage: schedule-daily-search.bat [HH:MM]
 cd /d "%~dp0"
 set TIME_AT=%1
 if "%TIME_AT%"=="" set TIME_AT=09:00
+rem Release archives carry their own Node.js in the runtime folder; otherwise take node from PATH.
+if exist "%~dp0runtime\node.exe" (set "NODE=%~dp0runtime\node.exe" & goto :found)
 for /f "delims=" %%i in ('where node') do (set "NODE=%%i" & goto :found)
 echo Node.js not found in PATH. & pause & exit /b 1
 :found

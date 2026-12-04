@@ -8,7 +8,6 @@ You still press Submit.
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Windows | macOS | Linux](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d4)
-![Node.js 18+](https://img.shields.io/badge/node-18%2B-339933)
 ![No dependencies](https://img.shields.io/badge/dependencies-none-lightgrey)
 [![Donate](https://img.shields.io/badge/donate-Stripe-635bff)](https://buy.stripe.com/28E3cxdwfg239VQ9RBbfO01)
 
@@ -43,7 +42,7 @@ You still press Submit.
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 18+, a Chromium browser and [Claude Code](https://claude.ai/code) (or Codex) logged in.
+You need a Chromium browser and [Claude Code](https://claude.ai/code) (or Codex) logged in. Node.js is not needed: it comes inside the download.
 
 ```powershell
 irm https://claude.ai/install.ps1 | iex        # Windows (PowerShell)
@@ -52,17 +51,19 @@ irm https://claude.ai/install.ps1 | iex        # Windows (PowerShell)
 curl -fsSL https://claude.ai/install.sh | bash  # macOS / Linux
 ```
 
-Run `claude` once to log in. Prefer Codex? `npm install -g @openai/codex`, `codex login`, then pick it on the Setup tab.
+Run `claude` once to log in. Prefer Codex? Install it (`npm install -g @openai/codex` needs Node.js), run `codex login`, then pick it on the Setup tab.
 
-1. Download **[the latest release](https://github.com/maxandr/JobHunter/releases/latest)** and unpack it anywhere (or `git clone`).
+1. Download the archive for your system from **[the latest release](https://github.com/maxandr/JobHunter/releases/latest)** and unpack it anywhere:
+   Windows `MyJobsDesk-vX.Y.Z-windows-x64.zip`, macOS with Apple Silicon `…-macos-arm64.zip`, macOS with Intel `…-macos-x64.zip`, Linux `…-linux-x64.tar.gz`.
+   (With `git clone` instead, you need Node.js 22+.)
 2. Start it: **`start.bat`** on Windows, **`start.command`** on macOS, `bash start.sh` on Linux.
-   The app opens at `http://localhost:4317`.
+   The app opens at `http://localhost:4317`. On macOS the first time: right-click `start.command` → **Open**. After a `git clone`, the first start also installs the better form-filling engine (~8 MB, no browser download); if that fails, use Setup → **Form filling engine** → **Install**.
 3. Fill in **Resume & profile**, or import your resume from a PDF.
 4. Press **Find new jobs**. The first search takes 3–15 minutes.
 
 **Extension** (fills forms in your own browser): Setup tab → **Browser extension** → **Install extension**. It opens the extensions page and the folder; turn on **Developer mode**, press **Load unpacked** and paste the copied path. By hand: `chrome://extensions` → **Developer mode** → **Load unpacked** → the `extension` folder.
 
-**Update:** unpack the new version over the old one (or `git pull`). Your `data/` and `config.json` stay.
+**Update:** unpack the new archive over the old folder (or `git pull`). Your `data/` and `config.json` stay. Coming from 1.2 or older? That folder was called `JobHunter`: copy its `data/` and `config.json` into the new `MyJobsDesk` folder.
 
 ## Good to know
 
@@ -83,6 +84,8 @@ Run `claude` once to log in. Prefer Codex? `npm install -g @openai/codex`, `code
 
 **Can LinkedIn block my account?** Search reads public pages without logging in. Form filling uses your logins, so use auto apply at your own risk.
 
+**Forms with custom dropdowns, iframes or several steps?** They need the optional Playwright engine (`playwright-core`, drives the browser you already have). The release archives include it. After a `git clone` it installs itself on the first start (Node.js 20+ and npm), or from Setup → **Form filling engine**. Without it the built-in filler is used, just not on those forms. Set `"applyEngine": "cdp"` in `config.json` to force the built-in one.
+
 **macOS or Linux?** Yes. It's mostly tested on Windows, so please open an issue if something breaks.
 
 </details>
@@ -92,7 +95,7 @@ Run `claude` once to log in. Prefer Codex? `npm install -g @openai/codex`, `code
 
 - `server.js` web server, `public/` the page, `extension/` the form filler, `lib/` the rest.
 - `lib/ai.js` hides the agents behind `runAgent({ prompt, schema, tools, config })` → `{ data, costUsd, durationMs }`. Adapters: `lib/claude.js`, `lib/codex.js`.
-- `npm test` runs the tests; `node test/settings-browser.js` checks Settings in a real browser.
+- `npm test` runs the tests; `node test/settings-browser.js` checks Settings in a real browser, `node test/apply-pw-smoke.js` the Playwright form filler.
 - `search.js` runs one search without the UI; `schedule-daily-search.bat` / `.sh` runs it daily.
 
 </details>

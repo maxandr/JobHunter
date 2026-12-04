@@ -1015,6 +1015,10 @@ document.addEventListener('click', async e => {
     t.disabled = true;
     try { await api('/api/setup/install-claude', { method: 'POST' }); await refresh(); loadSetup(); }
     catch (err) { setupMsg(err.message, true); t.disabled = false; }
+  } else if (t.id === 'setupEngine') {
+    t.disabled = true;
+    try { await api('/api/setup/install-engine', { method: 'POST' }); await refresh(); loadSetup(); }
+    catch (err) { setupMsg(err.message, true); t.disabled = false; }
   } else if (t.id === 'setupLogin') {
     try {
       const r = await api('/api/setup/login', { method: 'POST' });
@@ -1553,12 +1557,12 @@ async function loadSetup() {
       <p>${st.agent.ok ? esc(st.agent.version) : esc(st.agent.error || 'Codex is not ready')}</p>
       <p>Install: <code>npm install -g @openai/codex</code>. Sign in from a terminal: <code>codex login</code>, then press Check again.</p></li>
       <li class="${st.resume ? 'ok' : ''}"><h3>Resume</h3><p>${st.resume ? 'Resume is ready.' : 'Add your resume in Resume &amp; profile, or import a PDF in Settings → Resume.'}</p></li>`
-      + extStep();
+      + extStep() + engineStep(st.formEngine);
     setupMsg(st.done ? 'Ready to use Codex.' : 'Complete the steps above, then check again.');
     return;
   }
-  const installing = busyTask('setup'), reading = busyTask('resume');
-  const lastInstall = S.tasks.find(x => x.kind === 'setup');
+  const installing = S.tasks.find(x => x.kind === 'setup' && !isEngineTask(x) && (x.status === 'running' || x.status === 'queued')), reading = busyTask('resume');
+  const lastInstall = S.tasks.find(x => x.kind === 'setup' && !isEngineTask(x));
   const step = (ok, title, body) => `<li class="${ok ? 'ok' : ''}"><h3>${title}</h3>${body}</li>`;
   const claudeBody = st.agent.installed ? `<p class="muted">${esc(st.agent.version)} · ${esc(st.agent.cmd)}</p>`
     : installing ? '<p><span class="spinner"></span>Installing… (a minute or two)</p>'
@@ -1584,12 +1588,37 @@ async function loadSetup() {
   $('#setupSteps').innerHTML = step(st.agent.installed, 'Install Claude Code', claudeBody)
     + step(st.agent.loggedIn, 'Log in to your Claude account', authBody)
     + step(st.resume, 'Add your resume', resumeBody)
-    + extStep();
+    + extStep() + engineStep(st.formEngine);
   if (st.done) setupMsg('All set. Go to Jobs and press “Find new jobs”.');
   else if ($('#setupMsg').textContent.startsWith('All set')) setupMsg('');
   // Keep checking while something is in progress and the tab is open.
-  const waiting = installing || reading || (st.agent.installed && !st.agent.loggedIn && Date.now() - SETUP.loginAt < 5 * 60000);
+  const waiting = installing || reading || engineTask(true) || (st.agent.installed && !st.agent.loggedIn && Date.now() - SETUP.loginAt < 5 * 60000);
   if (waiting && !$('#viewSetup').classList.contains('hidden')) loadSetup.t = setTimeout(async () => { await refresh(); loadSetup(); }, 4000);
+}
+// The engine install is a 'setup' task too; its label says "engine", so it stays apart from the Claude Code install.
+const isEngineTask = t => /engine/i.test(t.label || '');
+const engineTask = running => S.tasks.find(x => x.kind === 'setup' && isEngineTask(x)
+  && (!running || x.status === 'running' || x.status === 'queued'));
+// Optional step after the extension: Playwright engine for the separate form-filling window.
+function engineStep(fe) {
+  if (!fe) return '';
+  const head = '<h3>Form filling engine <span class="muted small">(optional)</span></h3>';
+  const note = '<p class="muted small">Used when a form opens in the separate window. The extension fills forms its own way.</p>';
+  if (fe.active === 'playwright') {
+    return `<li class="ok">${head}<p class="muted">Playwright engine installed. In the separate form-filling window it handles custom dropdowns, forms inside iframes and multi-step forms (Workday and others).</p>${note}</li>`;
+  }
+  if (fe.installed && fe.forced) {
+    return `<li>${head}<p class="muted">Installed, but turned off: "applyEngine": "cdp" in config.json.</p>${note}</li>`;
+  }
+  if (!fe.nodeOk) {
+    return `<li>${head}<p class="muted">Needs Node.js 20 or newer (you have ${esc(fe.node)}). Update Node from <a href="https://nodejs.org" target="_blank" rel="noopener">nodejs.org</a> and restart the app; the engine then installs by itself.</p>${note}</li>`;
+  }
+  const busy = engineTask(true), last = engineTask(false);
+  const log = busy && busy.log && busy.log.length ? ` ${esc(String(busy.log[busy.log.length - 1]).slice(0, 160))}` : '';
+  const failed = !busy && last && last.status === 'failed' ? `<p class="errText">${esc(last.error)}</p>` : '';
+  return `<li>${head}<p class="muted">Better form filling: custom dropdowns, forms inside iframes, multi-step forms. Usually installs by itself when the app starts; about 8 MB, no browser download.</p>
+    ${failed}<p class="setupAct"><button id="setupEngine" class="primary" ${busy ? 'disabled' : ''}>Install</button>
+    ${busy ? `<span class="muted small"><span class="spinner"></span>Installing…${log}</span>` : ''}</p>${note}</li>`;
 }
 // Last Setup step, optional: the browser extension that fills forms in this browser with your logins.
 // A browser does not let a program install it, so the button opens its extensions page and the folder, and copies the path.

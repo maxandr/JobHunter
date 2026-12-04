@@ -5,7 +5,10 @@ cd "$(dirname "$0")" || exit 1
 TIME_AT="${1:-09:00}"
 if ! [[ "$TIME_AT" =~ ^([01]?[0-9]|2[0-3]):([0-5][0-9])$ ]]; then echo "Time must look like 09:00"; exit 1; fi
 HOUR=$((10#${BASH_REMATCH[1]})); MIN=$((10#${BASH_REMATCH[2]}))
-NODE="$(command -v node)" || { echo "Node.js not found in PATH."; exit 1; }
+# Release archives carry their own Node.js in runtime/; otherwise take node from PATH.
+if [ -f runtime/bin/node ]; then NODE="$PWD/runtime/bin/node"
+else NODE="$(command -v node)" || { echo "Node.js not found in PATH."; exit 1; }
+fi
 DIR="$(pwd)"
 MARK="# JobHunter Daily Search ($DIR)"
 # cron has a short PATH: give it this one, so claude/codex are found too.

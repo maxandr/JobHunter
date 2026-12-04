@@ -15,7 +15,7 @@ function load(file, overrides) {
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
     module, exports: module.exports, __dirname: path.dirname(filename),
     require: name => overrides[name] || require(name.startsWith('.') ? path.resolve(path.dirname(filename), name) : name),
-    process: { platform: 'linux', env: {} }, setTimeout, clearTimeout, console,
+    process: { platform: 'linux', env: {}, versions: process.versions }, setTimeout, clearTimeout, console,
   });
   return module.exports;
 }
@@ -271,6 +271,11 @@ test('the provider counts as chosen only when the user changes or picks it', () 
   assert.equal(store.config().aiProviderChosen, true);
   store.saveConfig({ maxParallel: 2 });
   assert.equal(store.config().aiProviderChosen, true, 'a choice stays');
+});
+
+test('Installing the form engine without npm (Node.js bundled in a release archive) explains it', () => {
+  const setup = load('lib/setup.js', { './store': {}, './claude': {}, './platform': { findExecutable: () => null }, './ai': {} });
+  assert.throws(() => setup.installEngine(() => {}), /npm is not installed.*archive/);
 });
 
 test('Setup switches to Codex when Claude Code is missing and Codex is installed', async () => {

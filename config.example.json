@@ -12,6 +12,7 @@
   "perplexity": true,
   "linkedin": true,
   "companyIndex": true,
+  "applyEngine": "auto",
   "mcpConfig": "",
   "extraAllowedTools": [],
   "maxJobsPerSearch": 15,

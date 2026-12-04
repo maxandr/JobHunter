@@ -1,0 +1,133 @@
+name: release
+# Builds the downloadable archives: the app + playwright-core + a bundled Node.js, one per OS, so nobody has to install anything.
+# Push a tag like v1.3.0 (or run this by hand with an existing tag). The archives are attached to that tag's release;
+# the release is created as a draft if it does not exist, and an existing release text is never touched.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build, e.g. v1.3.0
+        required: true
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Check the tag name
+        run: |
+          # The name ends up in file names and shell commands.
+          if ! [[ "$TAG" =~ ^v[0-9][0-9A-Za-z._-]*$ ]]; then echo "Bad tag: $TAG"; exit 1; fi
+          git rev-parse --verify "refs/tags/$TAG^{commit}"
+
+      - name: Download Node.js and check its SHA256
+        run: |
+          set -euo pipefail
+          B="$RUNNER_TEMP/build"; rm -rf "$B"; mkdir -p "$B/dl"
+          # Newest release of the v22 line (index.json lists the newest first).
+          V=$(curl -fsSL https://nodejs.org/dist/index.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).map(r=>r.version).find(v=>v.startsWith("v22."))||""))')
+          [[ "$V" =~ ^v22\.[0-9]+\.[0-9]+$ ]] || { echo "Cannot find Node.js 22 (got: $V)"; exit 1; }
+          echo "Node.js $V"
+          echo "NODE_VERSION=$V" >> "$GITHUB_ENV"
+          cd "$B/dl"
+          curl -fsSL -O "https://nodejs.org/dist/$V/SHASUMS256.txt"
+          for f in "node-$V-win-x64.zip" "node-$V-darwin-arm64.tar.xz" "node-$V-darwin-x64.tar.xz" "node-$V-linux-x64.tar.xz"; do
+            curl -fsSL -O "https://nodejs.org/dist/$V/$f"
+            # Exactly one line for this file, and the hash must match.
+            line=$(awk -v f="$f" '$2 == f' SHASUMS256.txt)
+            [ "$(printf '%s\n' "$line" | wc -l)" -eq 1 ] && [ -n "$line" ] || { echo "No checksum for $f"; exit 1; }
+            printf '%s\n' "$line" | sha256sum -c -
+          done
+
+      - name: Prepare the app with playwright-core
+        run: |
+          set -euo pipefail
+          B="$RUNNER_TEMP/build"; mkdir -p "$B/app"
+          # git archive: tracked files only (no data/, config.json), minus what .gitattributes marks export-ignore.
+          git archive --format=tar --prefix=MyJobsDesk/ "refs/tags/$TAG" | tar -x -C "$B/app"
+          cd "$B/app/MyJobsDesk"
+          # playwright-core is plain JavaScript, so one node_modules fits every OS.
+          npm install --omit=dev --no-audit --no-fund --no-package-lock --loglevel=error
+          rm -rf node_modules/.bin
+          test -d node_modules/playwright-core
+          bad=$(find node_modules -type f \( -name '*.node' -o -name '*.exe' -o -name '*.dll' -o -name '*.so' -o -name '*.so.*' -o -name '*.dylib' \))
+          if [ -n "$bad" ]; then echo "Native binaries in node_modules:"; echo "$bad"; exit 1; fi
+          chmod +x ./*.sh ./*.command
+          for f in .github ROADMAP.md index data config.json; do
+            if [ -e "$f" ]; then echo "Should not be in the archive: $f"; exit 1; fi
+          done
+          du -sh node_modules
+
+      - name: Build the archives
+        run: |
+          set -euo pipefail
+          B="$RUNNER_TEMP/build"; V="$NODE_VERSION"; OUT="$B/out"; mkdir -p "$OUT"
+          # A fresh copy of the app (modes kept) for each OS.
+          stage() { rm -rf "$1"; mkdir -p "$1"; cp -a "$B/app/MyJobsDesk" "$1/MyJobsDesk"; mkdir -p "$1/MyJobsDesk/runtime"; }
+
+          # Windows: runtime/node.exe. Info-ZIP keeps the unix modes, which macOS Archive Utility restores.
+          S="$B/stage-win"; stage "$S"
+          unzip -q -j "$B/dl/node-$V-win-x64.zip" "node-$V-win-x64/node.exe" "node-$V-win-x64/LICENSE" -d "$S/MyJobsDesk/runtime"
+          (cd "$S" && zip -r -X -q "$OUT/MyJobsDesk-$TAG-windows-x64.zip" MyJobsDesk)
+
+          # macOS: runtime/bin/node.
+          for arch in arm64 x64; do
+            S="$B/stage-mac-$arch"; stage "$S"
+            tar -xJf "$B/dl/node-$V-darwin-$arch.tar.xz" -C "$S/MyJobsDesk/runtime" --strip-components=1 \
+              "node-$V-darwin-$arch/bin/node" "node-$V-darwin-$arch/LICENSE"
+            chmod +x "$S/MyJobsDesk/runtime/bin/node"
+            (cd "$S" && zip -r -X -q "$OUT/MyJobsDesk-$TAG-macos-$arch.zip" MyJobsDesk)
+          done
+
+          # Linux: tar.gz keeps the modes without any tricks.
+          S="$B/stage-linux"; stage "$S"
+          tar -xJf "$B/dl/node-$V-linux-x64.tar.xz" -C "$S/MyJobsDesk/runtime" --strip-components=1 \
+            "node-$V-linux-x64/bin/node" "node-$V-linux-x64/LICENSE"
+          chmod +x "$S/MyJobsDesk/runtime/bin/node"
+          tar --owner=0 --group=0 --numeric-owner -czf "$OUT/MyJobsDesk-$TAG-linux-x64.tar.gz" -C "$S" MyJobsDesk
+
+          ls -l "$OUT"
+
+      - name: Smoke test the Linux archive
+        run: |
+          set -euo pipefail
+          B="$RUNNER_TEMP/build"; mkdir -p "$B/smoke"
+          tar -xzf "$B/out/MyJobsDesk-$TAG-linux-x64.tar.gz" -C "$B/smoke"
+          cd "$B/smoke/MyJobsDesk"
+          ls runtime runtime/bin
+          test -x start.sh && test -x start.command && test -x runtime/bin/node
+          runtime/bin/node -v
+          runtime/bin/node -e "require('playwright-core'); require('./lib/setup')"
+
+      - name: Upload to the release
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/build/out"
+          # Drafts are listed too. A variable, not a pipe: grep -q closing the pipe early would fail under pipefail.
+          tags=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          if ! grep -Fxq "$TAG" <<< "$tags"; then
+            cat > "$RUNNER_TEMP/notes.md" <<EOF
+          Download the archive for your system, unpack it anywhere and start it. Node.js is included: there is nothing to install.
+
+          - Windows: \`MyJobsDesk-$TAG-windows-x64.zip\`, run \`start.bat\`
+          - macOS, Apple Silicon (M1 and newer): \`MyJobsDesk-$TAG-macos-arm64.zip\`, double-click \`start.command\` (the first time: right-click, Open)
+          - macOS, Intel: \`MyJobsDesk-$TAG-macos-x64.zip\`, same as above
+          - Linux, 64-bit: \`MyJobsDesk-$TAG-linux-x64.tar.gz\`, run \`bash start.sh\`
+
+          To update, unpack the new version over the old folder: \`data/\` and \`config.json\` stay. Coming from 1.2 or older? That folder was called \`JobHunter\`: copy its \`data/\` and \`config.json\` into the new \`MyJobsDesk\` folder.
+          EOF
+            gh release create "$TAG" --draft --verify-tag --title "MyJobsDesk ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          gh release upload "$TAG" "$OUT"/MyJobsDesk-"$TAG"-* --clobber

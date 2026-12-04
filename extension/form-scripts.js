@@ -53,11 +53,20 @@ function collectFields(prefix) {
     }
     const id = prefix + '-' + (++n);
     el.dataset.jhId = id;
-    const f = { id, kind: el.tagName === 'SELECT' ? 'select' : el.tagName === 'TEXTAREA' ? 'textarea' : type === 'file' ? 'file' : 'text',
+    // Autocomplete input (custom dropdown): the answer is typed and then the closest suggestion is picked.
+    const combo = el.tagName === 'INPUT' && type !== 'file' && (el.getAttribute('role') === 'combobox'
+      || /^(list|both)$/.test(el.getAttribute('aria-autocomplete') || '') || el.getAttribute('aria-haspopup') === 'listbox');
+    const f = { id, kind: el.tagName === 'SELECT' ? 'select' : el.tagName === 'TEXTAREA' ? 'textarea' : type === 'file' ? 'file' : combo ? 'combobox' : 'text',
       label: (ownLabel(el) || around(el)).slice(0, 300), name: el.name || el.id || '', required };
     if (f.kind === 'text' && type && type !== 'text') f.type = type;
     if (el.placeholder) f.placeholder = clean(el.placeholder).slice(0, 120);
     if (f.kind === 'select') f.options = [...el.options].map(o => clean(o.text)).filter(Boolean).slice(0, 80);
+    if (f.kind === 'combobox') {
+      // Suggestions only when the list is already in the page and short; otherwise they appear while typing.
+      const list = (el.getAttribute('aria-controls') || el.getAttribute('aria-owns') || '').split(/\s+/).map(i => i && document.getElementById(i)).find(Boolean);
+      const opts = list ? [...list.querySelectorAll('[role=option]')] : [];
+      if (opts.length && opts.length <= 80) f.options = opts.map(o => clean(o.innerText || o.textContent)).filter(Boolean);
+    }
     if (f.kind === 'file') f.accept = el.accept || '';
     if (f.kind !== 'file' && el.value && f.kind !== 'select') f.current = String(el.value).slice(0, 200);
     fields.push(f);
