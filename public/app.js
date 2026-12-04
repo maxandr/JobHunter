@@ -81,7 +81,10 @@ async function refresh() {
       $('#setupTab').classList.remove('hidden');
       $('#setupTab').classList.add('needs');
     }
-    if (added || finished || !$('#detail .dHead')) renderDetail();
+    // The open job is gone (deleted, or another server with its own data took the port): drop the stale card.
+    const gone = S.sel && !S.jobs.some(j => j.id === S.sel);
+    if (gone) S.sel = null;
+    if (added || finished || gone || !$('#detail .dHead')) renderDetail();
     else updateTailorButton();
   } catch (e) {
     $('#taskBar').classList.remove('hidden');
