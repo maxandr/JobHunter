@@ -342,6 +342,8 @@ async function browserKind() {
   if (/Vivaldi/.test(ua + brands)) return 'vivaldi';
   if (/Firefox\//.test(ua)) return 'firefox';
   if (/Chrome\//.test(ua)) return 'chrome';
+  // Safari's user agent has "Safari/" but no "Chrome/" (Chromium browsers name both).
+  if (/Safari\//.test(ua) && !/Chromium|CriOS|FxiOS|EdgiOS/.test(ua)) return 'safari';
   return '';
 }
 
@@ -367,6 +369,7 @@ async function applyJob(job, open, submit = false) {
     return applyWithExtension(job, open, url, html, submit, kind);
   }
   // Firefox cannot be driven from outside: there forms are filled only by the extension.
+  if (kind === 'safari') throw new Error('Safari is not supported: open MyJobsDesk in Chrome, Edge, Brave or Firefox to fill forms.');
   if (kind === 'firefox') throw new Error('In Firefox forms are filled by the browser extension: Setup tab → Browser extension. Firefox removes it on restart, so load it again after each restart.');
   // Without the extension the form opens in a separate window without your logins, so ask first.
   if (!confirm(`The browser extension is not connected, so the form would open in a separate window without your logins.\n\n`
