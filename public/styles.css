@@ -437,6 +437,9 @@ input[type="checkbox"] { min-height: 0; accent-color: var(--ink); width: 13px; h
 .check.workLocked { margin: 4px 0 12px; }
 .browserList { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
 .okBadge { color: var(--good); }
+.engineStatus { margin-top: 10px; display: grid; gap: 4px; font-size: 13px; }
+.engineStatus:empty { display: none; }
+.engineRow { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
 .testRow { display: flex; gap: 9px; align-items: center; margin-top: 4px; }
 .okText { color: var(--good); } .errText { color: var(--bad); }
 .pickRow { display: flex; gap: 5px; }

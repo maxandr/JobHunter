@@ -280,7 +280,7 @@ async function handle(req, res) {
     try { pdfBrowser = findBrowser(); } catch (_) { /* none found */ }
     return send(res, 200, { config: store.config(), actions: store.ACTIONS, browsers: apply.detectBrowsers(), pdfBrowser,
       runningPort: port, supervised: !!process.env.JOB_HUNTER_SUPERVISED, nextAutoSearchAt: nextAutoSearchAt(),
-      perplexity: perplexityStatus() });
+      perplexity: perplexityStatus(), formEngine: setup.engineStatus() });
   }
   if (p === '/api/settings' && m === 'PUT') {
     const before = store.config();

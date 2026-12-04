@@ -1017,8 +1017,19 @@ document.addEventListener('click', async e => {
     catch (err) { setupMsg(err.message, true); t.disabled = false; }
   } else if (t.id === 'setupEngine') {
     t.disabled = true;
-    try { await api('/api/setup/install-engine', { method: 'POST' }); await refresh(); loadSetup(); }
+    try { await installEngine(); loadSetup(); }
     catch (err) { setupMsg(err.message, true); t.disabled = false; }
+  } else if (t.id === 'settingsEngine') {
+    t.disabled = true; t.textContent = 'Installing…';
+    let failure = '';
+    try {
+      await installEngine();
+      while (engineTask(true)) { await new Promise(r => setTimeout(r, 2000)); await refresh(); }
+      const last = engineTask(false);
+      if (last && last.status === 'failed') failure = last.error;
+    } catch (err) { failure = err.message; }
+    await loadSettings();
+    if (failure) setMsg(failure, true);
   } else if (t.id === 'setupLogin') {
     try {
       const r = await api('/api/setup/login', { method: 'POST' });
@@ -1499,6 +1510,19 @@ async function loadUsage() {
     </tbody><tfoot><tr><td>Total</td><td>${sum.runs}</td><td>${sum.failed || ''}</td><td></td><td>${money(sum.costUsd)}</td><td></td></tr></tfoot></table>`;
 }
 
+// Settings, Browsers: is the Playwright form-filling engine connected (same install task as the Setup tab).
+async function installEngine() { await api('/api/setup/install-engine', { method: 'POST' }); await refresh(); }
+function renderEngineStatus(fe) {
+  const box = $('#engineStatus');
+  if (!fe) { box.innerHTML = ''; return; }
+  let state;
+  if (fe.active === 'playwright') state = '<span class="okBadge">✓ Playwright connected</span>';
+  else if (fe.installed && fe.forced) state = '<span>Playwright installed, turned off ("applyEngine": "cdp" in config.json)</span>';
+  else state = `<span>Built-in (Playwright not installed)</span> <button id="settingsEngine" class="small" ${engineTask(true) ? 'disabled' : ''}>Install</button>`;
+  box.innerHTML = `<div class="engineRow"><span class="muted small">Form filling engine:</span> ${state}</div>
+    <div class="muted small">Used in the separate form-filling window; the browser extension fills forms its own way.</div>`;
+}
+
 async function loadSettings() {
   try {
     const s = await api('/api/settings');
@@ -1509,6 +1533,7 @@ async function loadSettings() {
     $('#browserList').innerHTML = s.browsers.map(b =>
       `<span class="badge ${b.path ? 'okBadge' : ''}" title="${esc(b.path || 'not found')}">${esc(b.name)}${b.path ? ' ✓' : ' —'}</span>`).join('')
       + `<span class="muted small">PDF: ${esc(s.pdfBrowser || 'no Chrome / Edge found')}</span>`;
+    renderEngineStatus(s.formEngine);
     setMsg(s.supervised ? '' : 'Tip: start the app with start.bat (Windows) or start.sh (macOS, Linux) so “↻ Restart” works.');
   } catch (err) { setMsg(err.message, true); }
   loadUsage().catch(() => {});
