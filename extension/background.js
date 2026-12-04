@@ -3,7 +3,8 @@
 'use strict';
 
 const SCRIPTS = ['form-scripts.js'];
-importScripts('relay-check.js'); // relayUrlOk, addGrant, takeGrant
+// relayUrlOk, addGrant, takeGrant. Firefox runs the background as a page and loads relay-check.js from manifest "scripts".
+if (typeof importScripts === 'function') importScripts('relay-check.js');
 
 // Tabs you looked at, newest first — filling without opening a page uses the last one that is not the app itself.
 chrome.tabs.onActivated.addListener(async ({ tabId }) => {

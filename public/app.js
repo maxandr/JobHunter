@@ -366,8 +366,10 @@ async function applyJob(job, open, submit = false) {
     }
     return applyWithExtension(job, open, url, html, submit, kind);
   }
+  // Firefox cannot be driven from outside: there forms are filled only by the extension.
+  if (kind === 'firefox') throw new Error('In Firefox forms are filled by the browser extension: Setup tab → Browser extension. Firefox removes it on restart, so load it again after each restart.');
   // Without the extension the form opens in a separate window without your logins, so ask first.
-  if (kind !== 'firefox' && !confirm(`The browser extension is not connected, so the form would open in a separate window without your logins.\n\n`
+  if (!confirm(`The browser extension is not connected, so the form would open in a separate window without your logins.\n\n`
     + `To fill in this browser: open ${extensionsPage(kind)}, press ↻ on “MyJobsDesk form filler” (or install it: Setup tab → Browser extension), then reload this page.\n\n`
     + 'Open in a separate window anyway?')) return null;
   const task = await api(`/api/jobs/${job.id}/apply`, { method: 'POST', body: { open, url, html, submit, browser: kind } });
@@ -423,7 +425,7 @@ async function autoApply(job) {
 
 // ---------- browser extension (folder "extension"): fills forms in this browser, with your own logins ----------
 const hasExtension = () => !!document.documentElement.dataset.jhExtension;
-const EXT_PAGES = { brave: 'brave://extensions', edge: 'edge://extensions', opera: 'opera://extensions', yandex: 'browser://extensions', vivaldi: 'vivaldi://extensions' };
+const EXT_PAGES = { brave: 'brave://extensions', edge: 'edge://extensions', opera: 'opera://extensions', yandex: 'browser://extensions', vivaldi: 'vivaldi://extensions', firefox: 'about:debugging#/runtime/this-firefox' };
 const extensionsPage = kind => EXT_PAGES[kind] || 'chrome://extensions';
 
 function extHintText() {
@@ -1684,10 +1686,22 @@ function extStep() {
   const loaded = document.documentElement.dataset.jhExtension;
   const old = loaded && S.extensionVersion && loaded !== S.extensionVersion;
   const head = '<h3>Browser extension <span class="muted small">(optional)</span></h3>';
-  if (SETUP.kind === 'firefox' || SETUP.kind === 'safari') {
-    return `<li>${head}<p class="muted">Form filling works only in Chromium browsers (Chrome, Edge, Brave, Opera, Yandex, Vivaldi).</p></li>`;
+  if (SETUP.kind === 'safari') {
+    return `<li>${head}<p class="muted">Form filling works in Chrome, Edge, Brave, Opera, Yandex, Vivaldi and Firefox, not in Safari.</p></li>`;
   }
   const page = `<code>${extensionsPage(SETUP.kind)}</code>`;
+  // Firefox loads an unsigned extension only as a temporary add-on, from its manifest.json, until the browser restarts.
+  if (SETUP.kind === 'firefox' && !loaded) {
+    return `<li>${head}<p class="muted">Fills application forms right here, with your logins. Without it the form opens in a separate window where you are not signed in.</p>
+    <p class="setupAct"><button id="setupExt" class="primary">Show extension folder</button>
+    <span class="muted small">Shows the extension folder and copies its path</span></p>
+    <ol class="extSteps">
+      <li>Open ${page} in the address bar (Firefox does not let a page open it for you).</li>
+      <li>Press <b>Load Temporary Add-on…</b> and pick <code>manifest.json</code> in the <code>extension</code> folder.</li>
+      <li>Come back here: this step turns green by itself.</li>
+    </ol>
+    <p class="muted small">Firefox removes a temporary add-on when it restarts: load it again after each restart.</p></li>`;
+  }
   if (old) {
     return `<li>${head}<p class="errText">Out of date: the browser has ${esc(loaded)}, the folder has ${esc(S.extensionVersion)}.</p>
       <p class="setupAct"><button id="setupExtPage" class="primary">Open extensions page</button>

@@ -62,6 +62,7 @@ Run `claude` once to log in. Prefer Codex? Install it (`npm install -g @openai/c
 4. Press **Find new jobs**. The first search takes 3–15 minutes.
 
 **Extension** (fills forms in your own browser): Setup tab → **Browser extension** → **Install extension**. It opens the extensions page and the folder; turn on **Developer mode**, press **Load unpacked** and paste the copied path. By hand: `chrome://extensions` → **Developer mode** → **Load unpacked** → the `extension` folder.
+**Firefox** (128+): open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → `manifest.json` in the `extension` folder. Firefox removes it on every restart, so load it again each time. It fills forms the plain way only: the Playwright engine needs a Chromium browser. Safari is not supported; on a Mac use Chrome, Edge or Brave.
 
 **Update:** unpack the new archive over the old folder (or `git pull`). Your `data/` and `config.json` stay. Coming from 1.2 or older? That folder was called `JobHunter`: copy its `data/` and `config.json` into the new `MyJobsDesk` folder.
 
