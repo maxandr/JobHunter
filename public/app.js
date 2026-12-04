@@ -370,7 +370,11 @@ async function applyJob(job, open, submit = false) {
   }
   // Firefox cannot be driven from outside: there forms are filled only by the extension.
   if (kind === 'safari') throw new Error('Safari is not supported: open MyJobsDesk in Chrome, Edge, Brave or Firefox to fill forms.');
-  if (kind === 'firefox') throw new Error('In Firefox forms are filled by the browser extension: Setup tab → Browser extension. Firefox removes it on restart, so load it again after each restart.');
+  if (kind === 'firefox') {
+    showExtensionStep();
+    throw new Error('Firefox fills forms only through the MyJobsDesk extension, and it is not loaded (Firefox removes it on every restart). '
+      + 'The Setup tab is open now: follow the 4 steps under “Browser extension”, then press Apply again.');
+  }
   // Without the extension the form opens in a separate window without your logins, so ask first.
   if (!confirm(`The browser extension is not connected, so the form would open in a separate window without your logins.\n\n`
     + `To fill in this browser: open ${extensionsPage(kind)}, press ↻ on “MyJobsDesk form filler” (or install it: Setup tab → Browser extension), then reload this page.\n\n`
@@ -431,7 +435,17 @@ const hasExtension = () => !!document.documentElement.dataset.jhExtension;
 const EXT_PAGES = { brave: 'brave://extensions', edge: 'edge://extensions', opera: 'opera://extensions', yandex: 'browser://extensions', vivaldi: 'vivaldi://extensions', firefox: 'about:debugging#/runtime/this-firefox' };
 const extensionsPage = kind => EXT_PAGES[kind] || 'chrome://extensions';
 
+// Opens the Setup tab and scrolls to the browser extension step.
+async function showExtensionStep() {
+  $('#setupTab').classList.remove('hidden'); $('#setupTab').click();
+  await loadSetup();
+  const step = [...document.querySelectorAll('#setupSteps > li')].find(li => /Browser extension/.test(li.querySelector('h3')?.textContent || ''));
+  if (step) step.scrollIntoView({ block: 'center' });
+}
+
 function extHintText() {
+  if (!hasExtension() && /Firefox\//.test(navigator.userAgent)) return 'Extension not loaded: in Firefox forms are filled only through it, '
+    + 'and Firefox removes it on every restart. Load it again from Setup → Browser extension.';
   if (!hasExtension()) return 'Extension not connected: the form would open in a separate window without your logins. '
     + 'Install it from Setup → Browser extension, or press ↻ on it in the browser’s extensions page and reload this page.';
   const loaded = document.documentElement.dataset.jhExtension;
@@ -1046,7 +1060,10 @@ document.addEventListener('click', async e => {
   } else if (t.id === 'setupExt' || t.id === 'setupExtPage') {
     try { setupMsg(await openExtensionSetup(t.id === 'setupExt')); } catch (err) { setupMsg(err.message, true); }
   } else if (t.classList.contains('extSetup')) {
-    $('#setupTab').classList.remove('hidden'); $('#setupTab').click();
+    showExtensionStep();
+  } else if (t.dataset.copyText) {
+    try { await navigator.clipboard.writeText(t.dataset.copyText); } catch (_) { return setupMsg('Could not copy: select the text and copy it yourself.', true); }
+    const label = t.textContent; t.textContent = 'Copied'; setTimeout(() => t.textContent = label, 1200);
   } else if (t.id === 'setupCheck') {
     loadSetup();
   } else if (t.id === 'setupInstall') {
@@ -1610,6 +1627,9 @@ const busyTask = kind => S.tasks.find(x => x.kind === kind && (x.status === 'run
 async function loadSetup() {
   clearTimeout(loadSetup.t);
   if (SETUP.kind === undefined) SETUP.kind = await browserKind();
+  if (SETUP.kind === 'firefox' && !SETUP.root) {
+    try { SETUP.root = (await api('/api/root')).root; } catch (_) { /* the steps then name the folder instead */ }
+  }
   let st;
   try { st = await api('/api/setup'); } catch (err) { return setupMsg(err.message, true); }
   showSetupTab(st);
@@ -1694,16 +1714,24 @@ function extStep() {
   }
   const page = `<code>${extensionsPage(SETUP.kind)}</code>`;
   // Firefox loads an unsigned extension only as a temporary add-on, from its manifest.json, until the browser restarts.
+  // A page cannot open about:debugging or a file dialog, so each step gets a copy button for what to paste.
   if (SETUP.kind === 'firefox' && !loaded) {
-    return `<li>${head}<p class="muted">Fills application forms right here, with your logins. Without it the form opens in a separate window where you are not signed in.</p>
-    <p class="setupAct"><button id="setupExt" class="primary">Show extension folder</button>
-    <span class="muted small">Shows the extension folder and copies its path</span></p>
+    const manifest = firefoxManifestPath();
+    return `<li>${head}<p>In Firefox, forms are filled only through this extension. Load it once per Firefox start:</p>
     <ol class="extSteps">
-      <li>Open ${page} in the address bar (Firefox does not let a page open it for you).</li>
-      <li>Press <b>Load Temporary Add-on…</b> and pick <code>manifest.json</code> in the <code>extension</code> folder.</li>
-      <li>Come back here: this step turns green by itself.</li>
+      <li><button class="small" data-copy-text="${esc(EXT_PAGES.firefox)}">Copy address</button>
+        open a new tab (Ctrl+T, ⌘T on a Mac), paste it in the address bar and press Enter.</li>
+      <li>On that page, under <b>Temporary Extensions</b>, press <b>Load Temporary Add-on…</b></li>
+      <li>${manifest ? `<button class="small" data-copy-text="${esc(manifest)}">Copy file path</button>
+        in the window that opens, paste it into <b>File name</b> (on a Mac: ⌘⇧G, then ⌘V) and press <b>Open</b>.
+        <br><code>${esc(manifest)}</code>` : 'In the window that opens, pick <code>manifest.json</code> in the <code>extension</code> folder of MyJobsDesk and press <b>Open</b>.'}</li>
+      <li>Come back to this tab: this step turns green by itself.</li>
     </ol>
-    <p class="muted small">Firefox removes a temporary add-on when it restarts: load it again after each restart.</p></li>`;
+    <p class="muted small">Firefox removes a temporary add-on when it closes, so repeat these steps after each restart.</p></li>`;
+  }
+  if (old && SETUP.kind === 'firefox') {
+    return `<li>${head}<p class="errText">Out of date: Firefox has ${esc(loaded)}, the folder has ${esc(S.extensionVersion)}.</p>
+      <p class="muted">Open <code>${esc(EXT_PAGES.firefox)}</code>, press <b>Reload</b> on “MyJobsDesk form filler”, then come back.</p></li>`;
   }
   if (old) {
     return `<li>${head}<p class="errText">Out of date: the browser has ${esc(loaded)}, the folder has ${esc(S.extensionVersion)}.</p>
@@ -1721,6 +1749,12 @@ function extStep() {
       <li>Come back here: this step turns green by itself.</li>
     </ol>
     ${SETUP.extFolder ? `<p class="muted small">Folder: <code>${esc(SETUP.extFolder)}</code></p>` : ''}</li>`;
+}
+// Full path of extension/manifest.json, for Firefox's file dialog ('' until loadSetup has the app folder).
+function firefoxManifestPath() {
+  if (!SETUP.root) return '';
+  const sep = SETUP.root.includes('\\') ? '\\' : '/';
+  return SETUP.root.replace(/[\\/]+$/, '') + sep + 'extension' + sep + 'manifest.json';
 }
 async function openExtensionSetup(folder = true) {
   const r = await api('/api/setup/extension', { method: 'POST', body: { browser: SETUP.kind, folder } });
