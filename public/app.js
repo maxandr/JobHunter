@@ -121,7 +121,8 @@ function renderTasks() {
     if (t.status === 'done' && t.kind === 'apply') {
       const r = { ...t.result, ...(S.fillReports[t.id] || {}) };
       info = r.filled == null ? '<span class="muted">answers ready, filling the page…</span>'
-        : `<span class="muted">${r.filled}/${r.total} fields${r.uploaded ? `, ${r.uploaded} file(s)` : ''} — check and submit${r.left.length ? '. Left for you: ' + esc(r.left.join('; ')) : ''}</span>`;
+        : `<span class="muted">${r.filled}/${r.total} fields${r.uploaded ? `, ${r.uploaded} file(s)` : ''} — check and submit${r.left.length ? '. Left for you: ' + esc(r.left.join('; ')) : ''}`
+          + `${r.relayNote ? '. Filled by the extension, Playwright engine not used: ' + esc(r.relayNote) : ''}</span>`;
     }
     if (t.status === 'failed') info =`<span>${esc(t.error)}</span>`;
     const st = t.status === 'running' ? '<span class="spinner"></span>Working' : t.status === 'queued' ? 'Queued'
@@ -360,7 +361,7 @@ async function applyJob(job, open, submit = false) {
     try { await ext('ping', {}, 3000); } catch (_) {
       throw new Error(`The browser extension stopped responding. Open ${extensionsPage(kind)}, press ↻ on “MyJobsDesk form filler”, then reload this page.`);
     }
-    return applyWithExtension(job, open, url, html, submit);
+    return applyWithExtension(job, open, url, html, submit, kind);
   }
   // Without the extension the form opens in a separate window without your logins, so ask first.
   if (kind !== 'firefox' && !confirm(`The browser extension is not connected, so the form would open in a separate window without your logins.\n\n`
@@ -478,7 +479,7 @@ async function pdfBase64(jobId, name) {
 }
 
 S.fillReports = {};
-async function applyWithExtension(job, open, url, html, submit) {
+async function applyWithExtension(job, open, url, html, submit, browser = '') {
   let tab;
   if (open) {
     const target = url || job.applyUrl || job.url;
@@ -486,6 +487,16 @@ async function applyWithExtension(job, open, url, html, submit) {
     tab = await ext('open', { url: target });
   } else {
     tab = await ext('lastTab');
+  }
+  // Prototype ("extensionEngine": "playwright" in config.json): the Playwright engine fills this tab through the extension.
+  let relayNote = '';
+  if (browser !== 'firefox') {
+    const s = await api('/api/settings').catch(() => null);
+    if (s && s.config.extensionEngine === 'playwright' && s.formEngine && s.formEngine.installed) {
+      const report = await applyWithRelay(job, tab, html, submit);
+      if (!report || !report.fallback) return report;
+      relayNote = report.fallback;
+    }
   }
   const { fields } = await ext('collect', { tabId: tab.tabId });
   if (!fields.length) throw new Error('No form fields on this page. If the form is on another page, paste its link into “Application form link” and try again.');
@@ -500,11 +511,30 @@ async function applyWithExtension(job, open, url, html, submit) {
   for (const a of r.answers) {
     if (kind.get(a.id) === 'file' && r.files[a.value]) files.push({ id: a.id, name: r.files[a.value], type: 'application/pdf', b64: await pdfBase64(job.id, r.files[a.value]) });
   }
-  S.fillReports[task.id] = await ext('fill', { tabId: tab.tabId, answers: r.answers.filter(a => kind.get(a.id) !== 'file'), files });
+  S.fillReports[task.id] = { ...await ext('fill', { tabId: tab.tabId, answers: r.answers.filter(a => kind.get(a.id) !== 'file'), files }), relayNote };
   renderTasks();
   const report = { ...r, ...S.fillReports[task.id] };
   if (submit && report.filled) report.submit = await ext('submit', { tabId: tab.tabId });
   return report;
+}
+
+// The extension attaches chrome.debugger to the tab and the server's Playwright drives it (lib/relay.js).
+// Returns { fallback: reason } when this page can't be attached (chrome:// pages, DevTools open): the extension's own
+// filling takes over and the reason shows in the fill report.
+async function applyWithRelay(job, tab, html, submit) {
+  const { id, extUrl } = await api('/api/relay', { method: 'POST', body: {} });
+  try {
+    await ext('attach', { tabId: tab.tabId, relayUrl: extUrl });
+  } catch (err) {
+    console.warn('Playwright engine unavailable on this page, filling with the extension: ' + err.message);
+    return { fallback: err.message };
+  }
+  const task = await api(`/api/jobs/${job.id}/apply`, { method: 'POST', body: { relay: id, html, submit } });
+  refresh();
+  const done = await waitTask(task.id);
+  if (!done || done.status === 'cancelled') return;
+  if (done.status !== 'done') throw new Error(done.error || 'Filling failed');
+  return done.result;
 }
 
 async function renderDetail() {

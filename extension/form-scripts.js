@@ -68,7 +68,14 @@ function collectFields(prefix) {
       if (opts.length && opts.length <= 80) f.options = opts.map(o => clean(o.innerText || o.textContent)).filter(Boolean);
     }
     if (f.kind === 'file') f.accept = el.accept || '';
-    if (f.kind !== 'file' && el.value && f.kind !== 'select') f.current = String(el.value).slice(0, 200);
+    if (f.kind !== 'file' && el.value && f.kind !== 'select') {
+      // A phone box that only holds the country code the site put in ("+49") is still empty: report it as "prefix".
+      const phoneish = type === 'tel' || /phone|mobile|телефон|(^|[^a-z])tel([^a-z]|$)/i.test([el.name, el.id, el.getAttribute('autocomplete'), f.label].join(' '));
+      if (f.kind === 'text' && phoneish && /^\+?\d{1,4}$/.test(String(el.value).replace(/\s+/g, ''))) {
+        f.prefix = String(el.value).trim();
+        el.dataset.jhPrefix = f.prefix; // so fillFields may replace exactly this value
+      } else f.current = String(el.value).slice(0, 200);
+    }
     fields.push(f);
   }
   return fields.map(f => {
@@ -120,7 +127,8 @@ function fillFields(answers, showBanner, files = []) {
       }
       if (hit) filled++;
     } else if (type !== 'file') {
-      if (el.value) continue; // never overwrite what is already there
+      // Never overwrite what is already there; a bare country code that collectFields reported as "prefix" is not an entry.
+      if (el.value && !(el.dataset.jhPrefix && el.value.trim() === el.dataset.jhPrefix)) continue;
       const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       el.focus();
       Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, String(value));

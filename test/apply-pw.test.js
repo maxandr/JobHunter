@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pickOption, pickSelectOption, isNextButton, hasStepIndicator, pickEngine, available } = require('../lib/apply-pw');
+const { pickOption, pickSelectOption, isNextButton, hasStepIndicator, pickEngine, available, isOpenFormCandidate, foreignHost, pickOpener, isPhonePrefix, nationalPart } = require('../lib/apply-pw');
 const { collectFields } = require('../extension/form-scripts');
 
 test('pickOption: exact, then starts with, then contains', () => {
@@ -78,4 +78,91 @@ test('collectFields marks comboboxes and reads their ready-made options', () => 
   assert.deepEqual(out.map(f => f.kind), ['combobox', 'combobox', 'text']);
   assert.deepEqual(out[0].options, ['Berlin', 'Paris']);
   assert.equal(out[1].options, undefined);
+});
+
+test('collectFields reports a phone box holding only a country code as "prefix", not "current"', () => {
+  const node = (props = {}) => ({
+    getBoundingClientRect: () => ({ width: 10, height: 10 }), dataset: {}, labels: [], parentElement: null,
+    getAttribute() { return null; }, ...props,
+  });
+  const inputs = [
+    node({ tagName: 'INPUT', type: 'tel', name: 'candidate.phone', value: '+49' }),
+    node({ tagName: 'INPUT', type: 'text', name: 'mobile_number', value: ' 49 ' }),
+    node({ tagName: 'INPUT', type: 'tel', name: 'phone', value: '+49 151 2345678' }),
+    node({ tagName: 'INPUT', type: 'text', name: 'graduation_year', value: '2019' }),
+    node({ tagName: 'INPUT', type: 'text', name: 'hotel', value: '12' }),
+  ];
+  const doc = { querySelectorAll: () => inputs, getElementById: () => null, body: {} };
+  const run = new Function('document', 'getComputedStyle', `return (${collectFields})('t')`);
+  const out = run(doc, () => ({ display: 'block', visibility: 'visible' }));
+  assert.equal(out[0].prefix, '+49');
+  assert.equal(out[0].current, undefined);
+  assert.equal(inputs[0].dataset.jhPrefix, '+49');
+  assert.equal(out[1].prefix, '49');
+  assert.equal(out[2].prefix, undefined);
+  assert.equal(out[2].current, '+49 151 2345678');
+  assert.equal(out[3].current, '2019', 'a short number outside a phone field is a real value');
+  assert.equal(out[4].current, '12');
+});
+
+test('isPhonePrefix / nationalPart: typing a number over the site country code', () => {
+  assert.equal(isPhonePrefix('+49', '+49'), true);
+  assert.equal(isPhonePrefix('+49 ', '+49'), true);
+  assert.equal(isPhonePrefix('+49 151', '+49'), false);
+  assert.equal(isPhonePrefix('+49', undefined), false);
+  assert.equal(isPhonePrefix('+44', '+49'), false);
+  assert.equal(nationalPart('+49 151 2345678', '+49'), '151 2345678');
+  assert.equal(nationalPart('+55 11 91234-5678', '+49'), null);
+  assert.equal(nationalPart('151 2345678', '+49'), null);
+  assert.equal(nationalPart('+49', '+49'), null);
+});
+
+test('isOpenFormCandidate: opens a hidden form, never sends or signs in', () => {
+  const tab = { text: 'Apply', tag: 'div', role: 'tab' };
+  assert.equal(isOpenFormCandidate(tab), true);
+  assert.equal(isOpenFormCandidate({ text: ' Apply now ->', tag: 'a', href: 'https://x.example/o/job/c/new' }), true);
+  assert.equal(isOpenFormCandidate({ text: 'Apply for this position', tag: 'button', type: 'button', inForm: true, formHasInputs: true }), true);
+  assert.equal(isOpenFormCandidate({ text: 'Application', tag: 'button', inForm: false }), true);
+  assert.equal(isOpenFormCandidate({ text: 'Jetzt bewerben', tag: 'a', href: '#apply' }), true);
+  assert.equal(isOpenFormCandidate({ text: 'Откликнуться', tag: 'button' }), true);
+  assert.equal(isOpenFormCandidate({ text: "I’m interested", tag: 'a', href: 'https://x.example/apply' }), true);
+  for (const text of ['Apply with LinkedIn', 'Apply with Indeed', 'Apply with Google', 'Submit application', 'Sign in to apply', 'Apply later', 'Save', '', 'Send application']) {
+    assert.equal(isOpenFormCandidate({ text, tag: 'button' }), false, text);
+  }
+  // A submit button, or a typeless button in a form that already has inputs, would send the application.
+  assert.equal(isOpenFormCandidate({ text: 'Apply', tag: 'button', type: 'submit', inForm: true, formHasInputs: true }), false);
+  assert.equal(isOpenFormCandidate({ text: 'Apply', tag: 'button', type: 'submit', inForm: false }), false);
+  assert.equal(isOpenFormCandidate({ text: 'Apply', tag: 'button', type: '', inForm: true, formHasInputs: true }), false);
+  assert.equal(isOpenFormCandidate({ text: 'Apply', tag: 'button', type: '', inForm: true, formHasInputs: false }), true);
+  assert.equal(isOpenFormCandidate({ text: 'Apply', tag: 'button', type: '', inForm: false }), true);
+  assert.equal(isOpenFormCandidate({ text: 'Apply', tag: 'a', href: 'mailto:hr@example.com' }), false);
+  assert.equal(isOpenFormCandidate({ text: 'Apply', tag: 'span' }), false);
+  assert.equal(isOpenFormCandidate(), false);
+});
+
+test('foreignHost: follow only the same site or a known ATS', () => {
+  const page = 'https://careers.acme.example/o/job';
+  assert.equal(foreignHost('https://careers.acme.example/o/job/c/new', [page]), '');
+  assert.equal(foreignHost('https://www.acme.example/apply', [page]), '');
+  assert.equal(foreignHost('https://acme.recruitee.com/o/job/c/new', ['https://other.example/']), '');
+  assert.equal(foreignHost('https://jobs.lever.co/acme/1/apply', ['https://other.example/']), '');
+  assert.equal(foreignHost('https://www.linkedin.com/jobs/view/1', [page]), 'linkedin.com');
+  assert.equal(foreignHost('https://b.co.uk/x', ['https://a.co.uk/']), 'b.co.uk');
+  assert.equal(foreignHost('#apply', [page]), '');
+  assert.equal(foreignHost('', [page]), '');
+});
+
+test('pickOpener: tab first, no foreign links, no unsafe buttons', () => {
+  const page = 'https://acme.recruitee.com/o/job';
+  const tab = { text: 'Apply', tag: 'a', role: 'tab', href: page + '#apply' };
+  const link = { text: 'Apply now', tag: 'a', href: page + '/c/new' };
+  const btn = { text: 'Apply', tag: 'button', type: 'button' };
+  const li = { text: 'Apply', tag: 'a', href: 'https://www.linkedin.com/jobs/view/1' };
+  const sub = { text: 'Apply', tag: 'button', type: 'submit', inForm: true, formHasInputs: true };
+  assert.equal(pickOpener([btn, link, tab], page).item, tab);
+  assert.equal(pickOpener([btn, link], page).item, link);
+  assert.equal(pickOpener([li, btn], page).item, btn);
+  assert.deepEqual(pickOpener([li, sub], page), { away: 'linkedin.com' });
+  assert.equal(pickOpener([sub, { text: 'Apply with LinkedIn', tag: 'button', type: 'button' }], page), null);
+  assert.equal(pickOpener([], page), null);
 });

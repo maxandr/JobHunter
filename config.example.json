@@ -13,6 +13,7 @@
   "linkedin": true,
   "companyIndex": true,
   "applyEngine": "auto",
+  "extensionEngine": "scripts",
   "mcpConfig": "",
   "extraAllowedTools": [],
   "maxJobsPerSearch": 15,

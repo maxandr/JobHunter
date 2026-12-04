@@ -8,6 +8,9 @@ const crypto = require('node:crypto');
 const store = require('./lib/store');
 const actions = require('./lib/actions');
 const apply = require('./lib/apply');
+const pwEngine = require('./lib/apply-pw');
+const relay = require('./lib/relay');
+const { taskSignal } = require('./lib/task');
 const { syncResume, draftProfile } = require('./lib/resume-sync');
 const { taskContext, resetClaude, claudeVersion, checkPerplexity, perplexityStatus } = require('./lib/claude');
 const { checkAgent } = require('./lib/ai');
@@ -93,6 +96,7 @@ function cancel(id) {
     t.status = 'cancelled';
     t.finishedAt = Date.now();
     delete t._fn;
+    if (t._onCancel) t._onCancel(); // e.g. let go of a browser tab that waited for this task
   } else if (t.status === 'running') {
     t._abort.abort();
   }
@@ -100,7 +104,7 @@ function cancel(id) {
 }
 
 function publicTask(t) {
-  const { _fn, _abort, ...rest } = t;
+  const { _fn, _abort, _onCancel, ...rest } = t;
   return rest;
 }
 
@@ -211,6 +215,14 @@ async function handle(req, res) {
     console.log('Restarting (requested from the web page)…');
     send(res, 202, { ok: true });
     return shutdown(RESTART_CODE);
+  }
+
+  // A one-time connection for the extension: Playwright fills the form in your own browser tab (lib/relay.js).
+  if (p === '/api/relay' && m === 'POST') {
+    if (!pwEngine.available()) return send(res, 400, { error: 'The Playwright engine is not installed (Setup tab)' });
+    // Host was checked above: the extension accepts only a relay on the app page's own host and port.
+    const r = relay.create(port, String(req.headers.host).toLowerCase());
+    return send(res, 200, { id: r.id, extUrl: r.extUrl });
   }
 
   if (p === '/api/pdf' && m === 'POST') {
@@ -412,9 +424,37 @@ async function handle(req, res) {
     if (sub === '/apply' && m === 'POST') {
       const b = await readBody(req);
       const job = store.jobs().find(j => j.id === id);
-      if (!job) return send(res, 404, { error: 'Not found' });
+      // A tab attached for nothing must not keep the debugging bar.
+      const dropRelay = () => { if (b.relay && relay.get(b.relay)) relay.get(b.relay).close('Not used'); };
+      if (!job) { dropRelay(); return send(res, 404, { error: 'Not found' }); }
       if (tasks.some(t => t.jobId === id && t.kind === 'apply' && (t.status === 'queued' || t.status === 'running'))) {
+        dropRelay();
         return send(res, 409, { error: 'Already filling this form' });
+      }
+      // relay: the extension has attached to the form tab in your browser; Playwright fills it through the relay.
+      if (b.relay) {
+        const r = relay.get(b.relay);
+        if (!r) return send(res, 400, { error: 'The connection to the browser tab has expired. Try again.' });
+        r.claim();
+        const t = enqueue('apply', `Filling the form: ${job.company} — ${job.title}`, async log => {
+          const stop = () => r.close('Cancelled');
+          const signal = taskSignal();
+          if (signal) signal.addEventListener('abort', stop, { once: true });
+          try {
+            await r.waitExtension(15000);
+            log('Filling with Playwright in your browser');
+            return await pwEngine.fillFormPw(id, { onLog: log, cvHtml: typeof b.html === 'string' ? b.html : '', useJobTab: false,
+              submit: !!b.submit, cdpUrl: r.cdpUrl, answerFields: apply.answerFields, relay: true });
+          } catch (e) {
+            // "Target closed" from Playwright says less than why the tab went away.
+            throw r.closeReason && r.closeReason !== 'Cancelled' ? new Error(r.closeReason) : e;
+          } finally {
+            if (signal) signal.removeEventListener('abort', stop);
+            r.close();
+          }
+        }, id);
+        t._onCancel = () => r.close('Cancelled');
+        return send(res, 202, publicTask(t));
       }
       if (b.open) {
         const target = String(b.url || job.applyUrl || job.url || '').trim();
@@ -479,6 +519,10 @@ async function handle(req, res) {
 
 const server = http.createServer((req, res) => {
   handle(req, res).catch(e => send(res, 500, { error: e.message }));
+});
+// WebSockets of the browser relay; nothing else upgrades.
+server.on('upgrade', (req, socket, head) => {
+  if (!relay.handleUpgrade(req, socket, head, port)) socket.destroy();
 });
 
 function openBrowser() {

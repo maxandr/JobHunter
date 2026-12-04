@@ -3,6 +3,7 @@
 'use strict';
 
 const SCRIPTS = ['form-scripts.js'];
+importScripts('relay-check.js'); // relayUrlOk, addGrant, takeGrant
 
 // Tabs you looked at, newest first — filling without opening a page uses the last one that is not the app itself.
 chrome.tabs.onActivated.addListener(async ({ tabId }) => {
@@ -68,16 +69,118 @@ const handlers = {
   open: async ({ url }, sender) => {
     const tab = await chrome.tabs.create({ url, openerTabId: sender.tab.id, index: sender.tab.index + 1 });
     await waitLoaded(tab.id);
+    await grant(sender.tab.id, tab.id);
     return { tabId: tab.id };
   },
   lastTab: async (_, sender) => {
     const tab = await lastFormTab(sender.tab);
+    await grant(sender.tab.id, tab.id);
     return { tabId: tab.id, url: tab.url };
   },
   collect: async ({ tabId }) => ({ fields: await collect(tabId) }),
   fill: async ({ tabId, answers, files }) => fill(tabId, answers, files || []),
   submit: async ({ tabId }) => submit(tabId),
+  attach: async ({ tabId, relayUrl }, sender) => {
+    if (!relayUrlOk(relayUrl, sender.tab.url)) throw new Error('Bad relay address');
+    const { grants } = await chrome.storage.session.get('grants');
+    const g = takeGrant(grants, sender.tab.id, tabId, Date.now());
+    await chrome.storage.session.set({ grants: g.grants });
+    if (!g.ok) throw new Error('Open the form from the app first');
+    return attach(tabId, relayUrl);
+  },
 };
+
+// ---------- relay: the app's Playwright engine fills the form in this tab through chrome.debugger ----------
+// The extension passes DevTools messages between the tab and the local app (lib/relay.js) over a WebSocket.
+// The yellow "started debugging" bar shows while it runs; the debugger is detached as soon as the app is done,
+// the connection drops, or you press Cancel on the bar.
+const relays = new Map(); // tabId → { ws, done }
+
+// The tab open/lastTab gave to an app tab: only that one may be attached, by that app tab, for a few minutes.
+async function grant(appTabId, tabId) {
+  const { grants } = await chrome.storage.session.get('grants');
+  await chrome.storage.session.set({ grants: addGrant(grants, appTabId, tabId, Date.now()) });
+}
+
+async function rememberAttached(tabId, on) {
+  const { attached = [] } = await chrome.storage.session.get('attached');
+  await chrome.storage.session.set({ attached: on ? [...new Set([...attached, tabId])] : attached.filter(t => t !== tabId) });
+}
+
+function attach(tabId, relayUrl) {
+  if (!chrome.debugger) return Promise.reject(new Error('This browser has no debugger API for the Playwright engine'));
+  if (relays.has(tabId)) return Promise.reject(new Error('This tab is already being filled'));
+  const target = { tabId };
+  return new Promise((resolve, reject) => {
+    let ws = null, ready = false, finished = false;
+    const done = async (err) => {
+      if (finished) return;
+      finished = true;
+      relays.delete(tabId);
+      if (ws && ws.readyState <= 1) ws.close(1000);
+      await chrome.debugger.detach(target).catch(() => {}); // already detached (Cancel, tab closed)
+      await rememberAttached(tabId, false).catch(() => {});
+      if (!ready) reject(err || new Error('The app closed the connection'));
+    };
+    const send = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+    relays.set(tabId, { send, done });
+    chrome.debugger.attach(target, '1.3').then(async () => {
+      // Anything failing from here on must still detach, or the debugging bar stays.
+      try {
+        await rememberAttached(tabId, true);
+        ws = new WebSocket(relayUrl);
+      } catch (e) { return done(e); }
+      ws.onopen = async () => {
+        try {
+          const { targetInfo } = await chrome.debugger.sendCommand(target, 'Target.getTargetInfo');
+          send({ method: 'hello', params: { targetInfo } });
+          ready = true;
+          resolve({ ok: true });
+        } catch (e) { done(e); }
+      };
+      ws.onmessage = async e => {
+        let m;
+        try { m = JSON.parse(e.data); } catch (_) { return; }
+        if (m.id == null) return; // keepalive
+        try {
+          const result = await chrome.debugger.sendCommand(m.sessionId ? { tabId, sessionId: m.sessionId } : target, m.method, m.params || {});
+          send({ id: m.id, result: result || {} });
+        } catch (err) {
+          send({ id: m.id, error: err.message || String(err) });
+        }
+      };
+      ws.onerror = () => done(new Error('Cannot connect to the MyJobsDesk app'));
+      ws.onclose = () => done();
+    }, e => {
+      relays.delete(tabId);
+      finished = true;
+      reject(new Error(`This page cannot be filled with the Playwright engine (${e.message}). `
+        + 'Pages like chrome://, the extension store, or a tab with DevTools already open do not allow it.'));
+    });
+  });
+}
+
+// Browsers without chrome.debugger keep the plain script filling above.
+if (chrome.debugger) {
+  chrome.debugger.onEvent.addListener((source, method, params) => {
+    const r = relays.get(source.tabId);
+    if (r) r.send({ method: 'event', params: { method, params, sessionId: source.sessionId } });
+  });
+  // Cancel on the yellow bar, or the tab was closed: tell the app, then drop the connection.
+  chrome.debugger.onDetach.addListener((source, reason) => {
+    const r = relays.get(source.tabId);
+    if (!r) return;
+    r.send({ method: 'detached', params: { reason } });
+    r.done(new Error('The debugger was detached: ' + reason));
+  });
+
+  // A service worker stopped mid-fill loses its connections but not the debugger: let go of those tabs on start.
+  (async () => {
+    const { attached = [] } = await chrome.storage.session.get('attached');
+    for (const tabId of attached) if (!relays.has(tabId)) await chrome.debugger.detach({ tabId }).catch(() => {});
+    await chrome.storage.session.set({ attached: attached.filter(t => relays.has(t)) });
+  })();
+}
 
 // Presses Send in the frame that holds the filled form, then checks the page a few seconds later.
 async function submit(tabId) {
