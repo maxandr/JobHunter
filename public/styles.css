@@ -124,6 +124,12 @@ input[type="checkbox"] { min-height: 0; accent-color: var(--ink); width: 13px; h
 #donateBtn:hover { background: none; color: var(--bad); }
 .tab.active, .tab.active:hover { background: var(--accent); color: var(--accent-ink); }
 #searchAge { border-radius: var(--pill); font-size: 13px; }
+/* the one coloured button: the logo's violet, so the main action stands out */
+#searchBtn { background-color: var(--logo-ink); border-color: var(--logo-ink); color: var(--accent-ink); }
+#searchBtn:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--logo-ink) 88%, var(--accent-ink));
+  border-color: color-mix(in srgb, var(--logo-ink) 88%, var(--accent-ink));
+}
 #searchBtn::after { content: "→"; font-weight: 600; }
 #restartBtn, #themeBtn { font-size: 14px; min-width: 39px; padding: 0; justify-content: center; }
 #restartBtn:disabled { font-size: 13px; }
