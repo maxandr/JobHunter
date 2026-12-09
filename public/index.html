@@ -89,6 +89,13 @@
       <h2>Base resume <span class="h2Btns"><button class="pickResume" style="font-size:12px" title="Pick your resume PDF on this computer and read it">Choose PDF…</button><button id="syncResume" style="font-size:12px" title="Download the resume again (Google Drive link or local PDF from Settings) and convert it">↻ Update</button></span></h2>
       <p class="muted">Updated automatically at every start from the Google Drive link or local PDF set in Settings (only if the PDF changed). Edits here are overwritten by the next PDF change — edit the source document instead.</p>
       <textarea id="resumeText" spellcheck="false"></textarea>
+      <h2 class="extrasHead">Conditional lines</h2>
+      <p class="muted">True facts that go into a tailored CV only when the posting asks for them. One block per topic, blocks
+        split by an empty line; “Where:” is optional. Kept apart from the base resume, so the PDF update doesn't touch them.</p>
+      <textarea id="extrasText" spellcheck="false" placeholder="When: the posting asks for AI coding, LLM tools, Claude Code or Copilot   ← when to add
+Where: bullets in the most recent job   ← where in the CV (optional)
+- Built and shipped features with Claude Code agents   ← the lines themselves, as resume bullets
+- Set up an AI-assisted code review workflow for the team"></textarea>
     </section>
     <section>
       <h2>Profile &amp; preferences</h2>

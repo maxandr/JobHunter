@@ -1275,7 +1275,7 @@ document.addEventListener('click', async e => {
       hideRegionLocked: $('#candHideLocked').checked };
     let r;
     try {
-      r = await api('/api/texts', { method: 'PUT', body: { resume: $('#resumeText').value, profile: $('#profileText').value, candidate } });
+      r = await api('/api/texts', { method: 'PUT', body: { resume: $('#resumeText').value, profile: $('#profileText').value, extras: $('#extrasText').value, candidate } });
     } catch (err) { $('#saveMsg').textContent = ''; return alert(err.message); }
     $('#saveMsg').textContent = 'Saved ' + new Date().toLocaleTimeString() + (r.profileDraft ? ' — drafting the profile from the resume…' : '');
     if (r.profileDraft) reloadTextsAfterResumeTasks(); else refresh();
@@ -1832,6 +1832,7 @@ async function loadTexts() {
   const t = await api('/api/texts');
   $('#resumeText').value = t.resume;
   $('#profileText').value = t.profile;
+  $('#extrasText').value = t.extras || '';
   $('#candLivesIn').value = t.candidate.livesIn;
   $('#candTimezone').value = t.candidate.timezone;
   $('#candCurrency').value = t.candidate.currency;

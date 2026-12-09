@@ -233,6 +233,7 @@ async function handle(req, res) {
 
   if (p === '/api/texts' && m === 'GET') {
     return send(res, 200, { resume: store.readText(store.FILES.resume), profile: store.readText(store.FILES.profile),
+      extras: store.readText(store.FILES.extras),
       candidate: store.candidate() });
   }
   if (p === '/api/resume/sync' && m === 'POST') {
@@ -271,6 +272,7 @@ async function handle(req, res) {
     const firstResume = !store.readText(store.FILES.resume).trim();
     if (typeof b.resume === 'string') store.writeAtomic(store.FILES.resume, b.resume);
     if (typeof b.profile === 'string') store.writeAtomic(store.FILES.profile, b.profile);
+    if (typeof b.extras === 'string') store.writeAtomic(store.FILES.extras, b.extras);
     // Resume pasted for the first time and no profile yet: draft one from the resume.
     if (firstResume && store.readText(store.FILES.resume).trim() && !store.readText(store.FILES.profile).trim()) {
       enqueue('resume', 'Drafting the profile from the resume', log => draftProfile({ onLog: log }));
@@ -384,7 +386,7 @@ async function handle(req, res) {
       const d = store.docs(id);
       // An edited CV gets its ATS score and checks recomputed against the same posting keywords.
       const meta = b.cv != null && d.meta && d.meta.jobKeywords
-        ? { ...d.meta, ...actions.atsReport(b.cv, d.base, store.readText(store.FILES.profile), d.meta.jobKeywords) }
+        ? { ...d.meta, ...actions.atsReport(b.cv, d.base, store.withExtras(store.readText(store.FILES.profile)), d.meta.jobKeywords) }
         : null;
       store.saveDocs(id, { cv: b.cv, coverLetter: b.coverLetter, meta });
       return send(res, 200, { ok: true });
