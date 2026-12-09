@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MyJobsDesk form filler",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Fills job application forms in your own browser with answers from the local MyJobsDesk app. Presses Submit only when you use “Try to auto apply”.",
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "action": { "default_title": "MyJobsDesk form filler", "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" } },
