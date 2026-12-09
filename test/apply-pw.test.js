@@ -80,6 +80,26 @@ test('collectFields marks comboboxes and reads their ready-made options', () => 
   assert.equal(out[1].options, undefined);
 });
 
+test('collectFields groups Google Forms radios and checkboxes (role=radio/checkbox, no inputs)', () => {
+  const node = (props = {}, a = {}) => ({
+    getBoundingClientRect: () => ({ width: 10, height: 10 }), dataset: {}, parentElement: null, tagName: 'DIV', innerText: '',
+    getAttribute: k => a[k] ?? null, closest: () => null, ...props,
+  });
+  const q1 = node({}, { role: 'radiogroup', 'aria-labelledby': 'h1', 'aria-required': 'true' });
+  const q2 = node({}, { role: 'list', 'aria-labelledby': 'h2' });
+  const opt = (box, role, label, checked) => node({ closest: () => box }, { role, 'aria-label': label, 'aria-checked': String(checked) });
+  const aria = [opt(q1, 'radio', 'Yes', false), opt(q1, 'radio', 'No', true), opt(q2, 'checkbox', 'C++', true), opt(q2, 'checkbox', 'Blueprints', false)];
+  const heads = { h1: { innerText: 'Are you over 18?' }, h2: { innerText: 'Skills' } };
+  const doc = { querySelectorAll: s => /role=radio/.test(s) ? aria : [], getElementById: id => heads[id] || null, body: {} };
+  const run = new Function('document', 'getComputedStyle', `return (${collectFields})('t')`);
+  const out = run(doc, () => ({ display: 'block', visibility: 'visible' }));
+  assert.deepEqual(out.map(f => [f.kind, f.label, f.options, f.checked, f.required]), [
+    ['radio', 'Are you over 18?', ['Yes', 'No'], ['No'], true],
+    ['checkbox', 'Skills', ['C++', 'Blueprints'], ['C++'], false],
+  ]);
+  assert.equal(aria[0].dataset.jhId, aria[1].dataset.jhId);
+});
+
 test('collectFields reports a phone box holding only a country code as "prefix", not "current"', () => {
   const node = (props = {}) => ({
     getBoundingClientRect: () => ({ width: 10, height: 10 }), dataset: {}, labels: [], parentElement: null,
@@ -122,6 +142,8 @@ test('isOpenFormCandidate: opens a hidden form, never sends or signs in', () => 
   assert.equal(isOpenFormCandidate(tab), true);
   assert.equal(isOpenFormCandidate({ text: ' Apply now ->', tag: 'a', href: 'https://x.example/o/job/c/new' }), true);
   assert.equal(isOpenFormCandidate({ text: 'Apply for this position', tag: 'button', type: 'button', inForm: true, formHasInputs: true }), true);
+  assert.equal(isOpenFormCandidate({ text: 'Apply For Position →', tag: 'a', href: 'https://forms.gle/x' }), true);
+  assert.equal(isOpenFormCandidate({ text: 'Apply to the role', tag: 'button' }), true);
   assert.equal(isOpenFormCandidate({ text: 'Application', tag: 'button', inForm: false }), true);
   assert.equal(isOpenFormCandidate({ text: 'Jetzt bewerben', tag: 'a', href: '#apply' }), true);
   assert.equal(isOpenFormCandidate({ text: 'Откликнуться', tag: 'button' }), true);
@@ -149,6 +171,9 @@ test('foreignHost: follow only the same site or a known ATS', () => {
   assert.equal(foreignHost('https://www.linkedin.com/jobs/view/1', [page]), 'linkedin.com');
   assert.equal(foreignHost('https://b.co.uk/x', ['https://a.co.uk/']), 'b.co.uk');
   assert.equal(foreignHost('#apply', [page]), '');
+  assert.equal(foreignHost('https://forms.gle/abc', [page]), '');
+  assert.equal(foreignHost('https://docs.google.com/forms/d/e/x/viewform', [page]), '');
+  assert.equal(foreignHost('https://docs.google.com/document/d/x', [page]), 'docs.google.com');
   assert.equal(foreignHost('', [page]), '');
 });
 
@@ -165,4 +190,7 @@ test('pickOpener: tab first, no foreign links, no unsafe buttons', () => {
   assert.deepEqual(pickOpener([li, sub], page), { away: 'linkedin.com' });
   assert.equal(pickOpener([sub, { text: 'Apply with LinkedIn', tag: 'button', type: 'button' }], page), null);
   assert.equal(pickOpener([], page), null);
+  // Alderon Games: the only Apply link goes to a Google Form; it is followed.
+  const gform = { text: 'Apply For Position →', tag: 'a', href: 'https://forms.gle/jvathbL3EHC5SkxTA' };
+  assert.equal(pickOpener([gform], 'https://alderongames.com/work-with-us/senior-unreal-engine-developer').item, gform);
 });

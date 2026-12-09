@@ -78,12 +78,33 @@ function collectFields(prefix) {
     }
     fields.push(f);
   }
+  // Radios and checkboxes drawn without inputs (Google Forms and other custom forms): role=radio/checkbox with
+  // aria-checked. The options of one question share the closest radiogroup/group/list around them.
+  const ariaGroups = new Map();
+  for (const el of document.querySelectorAll('[role=radio], [role=checkbox]')) {
+    if (/^(INPUT|BUTTON)$/.test(el.tagName) || el.getAttribute('aria-disabled') === 'true' || !shown(el)) continue;
+    const kind = el.getAttribute('role');
+    const box = el.closest('[role=radiogroup], [role=group], [role=list]');
+    const key = box || el;
+    let g = ariaGroups.get(key);
+    if (!g) {
+      g = { id: prefix + '-' + (++n), kind, options: [], els: [], required: box?.getAttribute('aria-required') === 'true', box };
+      ariaGroups.set(key, g);
+      fields.push(g);
+    }
+    const opt = clean(el.getAttribute('aria-label') || el.getAttribute('data-value') || el.innerText);
+    el.dataset.jhOpt = opt.slice(0, 200);
+    el.dataset.jhId = g.id;
+    g.els.push(el);
+    g.options.push(el.dataset.jhOpt);
+  }
   return fields.map(f => {
     if (!f.els) return f;
     // A group's question: text around the whole group, or the option's own label for a lone checkbox.
-    const { els, ...rest } = f;
-    const label = f.kind === 'checkbox' && els.length === 1 ? f.options[0] : around(els[0], f.options[0]);
-    return { ...rest, label: label.slice(0, 400), checked: els.filter(e => e.checked).map(e => e.dataset.jhOpt) };
+    const { els, box, ...rest } = f;
+    const label = f.kind === 'checkbox' && els.length === 1 ? f.options[0] : (box && ownLabel(box)) || around(els[0], f.options[0]);
+    const on = e => e.checked ?? e.getAttribute('aria-checked') === 'true';
+    return { ...rest, label: label.slice(0, 400), checked: els.filter(on).map(e => e.dataset.jhOpt) };
   });
 }
 
@@ -108,7 +129,8 @@ function fillFields(answers, showBanner, files = []) {
     const els = [...document.querySelectorAll(`[data-jh-id="${id}"]`)];
     const el = els[0];
     if (!el || value == null || value === '') continue;
-    const type = (el.type || '').toLowerCase();
+    const role = /^(radio|checkbox)$/.test(el.getAttribute('role')) && el.tagName !== 'INPUT' ? el.getAttribute('role') : '';
+    const type = role || (el.type || '').toLowerCase();
     if (el.tagName === 'SELECT') {
       const opts = [...el.options];
       const o = opts.find(x => norm(x.text) === norm(value)) || opts.find(x => norm(x.value) === norm(value))
@@ -122,7 +144,7 @@ function fillFields(answers, showBanner, files = []) {
       let hit = false;
       for (const e of els) {
         const on = single ? ['true', 'yes'].includes(wanted[0]) : wanted.includes(norm(e.dataset.jhOpt));
-        if (on && !e.checked) { e.click(); hit = true; }
+        if (on && !(role ? e.getAttribute('aria-checked') === 'true' : e.checked)) { e.click(); hit = true; }
         if (on) { mark(e.labels && e.labels[0] || e); hit = true; }
       }
       if (hit) filled++;

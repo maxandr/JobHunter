@@ -866,7 +866,7 @@ async function renderDocs(job) {
         <button data-act="edit">${S.editing ? 'Save' : 'Edit'}</button>
         <button data-act="copy">Copy</button>
         ${tab === 'cv' ? '<button data-act="pdf">.pdf</button><button data-act="atscheck" title="Makes the PDF and shows what an ATS (applicant tracking system) reads from it">ATS check</button><button data-act="download">.md</button><button data-act="print">Print</button>'
-          : '<button data-act="download">.txt</button>'}` : ''}
+          : '<button data-act="pdf">.pdf</button><button data-act="download">.txt</button>'}` : ''}
     </div>${content}`;
   // Instructions typed for the letter survive re-renders (task finished, tab switched) during this session.
   const le = body.querySelector('.dLetterExtra');
@@ -921,8 +921,11 @@ function download(name, text) {
 // Full standalone CV page, used for printing and for the PDF download (built in cv-render.js).
 const cvPage = text => window.cvPage(text);
 
-async function downloadPdf(text, btn) {
-  const { title, html } = cvPage(text);
+// The file is named after the name at the top of the CV.
+const letterPage = text => window.letterPage(text, (String(S.docs?.cv || '').match(/^#\s+(.+)$/m) || [, ''])[1].replace(/[*_]/g, ''));
+
+// page: { title, html } from cvPage or letterPage.
+async function downloadPdf({ title, html }, btn) {
   btn.disabled = true; btn.textContent = 'Making PDF…';
   try {
     const r = await fetch('/api/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ html }) });
@@ -1229,7 +1232,7 @@ document.addEventListener('click', async e => {
     } else if (t.dataset.act === 'print') {
       printCv(text);
     } else if (t.dataset.act === 'pdf') {
-      await downloadPdf(text, t);
+      await downloadPdf(S.docTab === 'cv' ? cvPage(text) : letterPage(text), t);
     } else if (t.dataset.act === 'atscheck') {
       t.disabled = true; t.textContent = 'Checking…';
       try {

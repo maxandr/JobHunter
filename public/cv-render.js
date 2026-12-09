@@ -89,7 +89,20 @@
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>${renderCv(text)}</body></html>` };
   }
 
+  // The cover letter as an A4 page: paragraphs split on blank lines. Used for the .pdf button and for form uploads
+  // (lib/apply.js through lib/pdf.js). name: the applicant, for the title (the saved file's name).
+  function letterPage(text, name) {
+    const title = `${String(name || '').trim() || 'My'} Cover Letter`;
+    const paras = String(text || '').trim().split(/\n\s*\n/).filter(p => p.trim())
+      .map(p => `<p>${esc(p.trim()).replace(/\n/g, '<br>')}</p>`).join('');
+    return { title, html: `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
+    <style>body{font:11pt/1.5 Arial,sans-serif;margin:0;color:#000}p{margin:0 0 10pt}
+    @page{size:A4;margin:22mm;@top-left{content:''}@top-center{content:''}@top-right{content:''}@bottom-left{content:''}@bottom-center{content:''}@bottom-right{content:''}}</style>
+    </head><body>${paras}</body></html>` };
+  }
+
   window.renderCv = renderCv;
   window.CV_CSS = CV_CSS;
   window.cvPage = cvPage;
+  window.letterPage = letterPage;
 })();
