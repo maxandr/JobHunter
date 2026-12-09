@@ -32,6 +32,8 @@ function collectFields(prefix) {
   for (const el of els) {
     const type = (el.type || '').toLowerCase();
     if (el.disabled || el.readOnly && type !== 'file' || ['hidden', 'submit', 'button', 'image', 'reset', 'password'].includes(type)) continue;
+    // The site's own search bar (LinkedIn's "Search job titles" + "Location" on a job page) is not an application form.
+    if (type === 'search' || el.closest && el.closest('[role=search], form[action*="/search" i]')) continue;
     const vis = type === 'file' || shown(el) || shown(el.labels && el.labels[0]) || shown(el.parentElement);
     if (!vis) continue;
     const required = el.required || el.getAttribute('aria-required') === 'true';
