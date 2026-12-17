@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pickOption, pickSelectOption, isNextButton, hasStepIndicator, pickEngine, available, isOpenFormCandidate, foreignHost, pickOpener, isPhonePrefix, nationalPart } = require('../lib/apply-pw');
+const { pickOption, pickSelectOption, isNextButton, hasStepIndicator, pickEngine, available, isOpenFormCandidate, foreignHost, pickOpener, employerSite, isPhonePrefix, nationalPart } = require('../lib/apply-pw');
 const { collectFields } = require('../extension/form-scripts');
 
 test('pickOption: exact, then starts with, then contains', () => {
@@ -193,4 +193,36 @@ test('pickOpener: tab first, no foreign links, no unsafe buttons', () => {
   // Alderon Games: the only Apply link goes to a Google Form; it is followed.
   const gform = { text: 'Apply For Position →', tag: 'a', href: 'https://forms.gle/jvathbL3EHC5SkxTA' };
   assert.equal(pickOpener([gform], 'https://alderongames.com/work-with-us/senior-unreal-engine-developer').item, gform);
+});
+
+test('employerSite: the company name in the domain', () => {
+  assert.equal(employerSite('acmegamedesign.com', 'Acme Game Design'), true);
+  assert.equal(employerSite('careers.acme.co.uk', 'Acme Ltd'), true);
+  assert.equal(employerSite('alderongames.com', 'Alderon'), true);
+  assert.equal(employerSite('linkedin.com', 'Acme Game Design'), false);
+  assert.equal(employerSite('ea.com', 'EA'), false); // too short to tell
+  assert.equal(employerSite('acme.com', ''), false);
+});
+
+test('pickOpener: job board to the employer site, then the hidden Apply of a careers page', () => {
+  // WorkinGames: "Apply ↗" leads to the studio's careers page.
+  const board = 'https://workingames.com/jobs/unreal-developer-acme-1';
+  const toSite = { text: 'Apply ↗', tag: 'a', href: 'https://acmegamedesign.com/careers/' };
+  const job = { company: 'Acme Game Design', title: 'Senior Unreal Developer' };
+  assert.equal(pickOpener([toSite], board, job).item, toSite);
+  assert.deepEqual(pickOpener([toSite], board), { away: 'acmegamedesign.com' });
+  // Studio careers page: every job's dialog is closed, all Apply links go to one Google Form.
+  const careers = 'https://acmegamedesign.com/careers/';
+  const gf = 'https://docs.google.com/forms/d/e/1FAIpQLSc/viewform';
+  const hid = (context, href = gf) => ({ text: 'Apply Now', tag: 'a', href, hidden: true, context });
+  const a = hid('Senior Unreal Developer Requirements ... Apply Now'), b = hid('Game Designer ... Apply Now');
+  assert.equal(pickOpener([a, b], careers, job).item, a);
+  // Different links: only the one next to this job's title.
+  const c = hid('Game Designer ... Apply Now', 'https://acmegamedesign.com/apply/designer');
+  assert.equal(pickOpener([c, a], careers, job).item, a);
+  assert.equal(pickOpener([c, hid('Artist', 'https://acmegamedesign.com/apply/artist')], careers, job), null);
+  // A visible opener beats any hidden one; a hidden link to another site is never followed.
+  const btn = { text: 'Apply', tag: 'button', type: 'button' };
+  assert.equal(pickOpener([a, btn], careers, job).item, btn);
+  assert.equal(pickOpener([hid('Senior Unreal Developer', 'https://www.linkedin.com/jobs/1')], careers, job), null);
 });
